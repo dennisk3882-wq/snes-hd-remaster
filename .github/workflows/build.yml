@@ -26,6 +26,8 @@ jobs:
           version: '3.1.64'
       - name: Compile and link browser core
         run: |
+          # Standalone frontend needs the bundled VFS normally provided by RetroArch.
+          sed -i 's/^ifeq ($(STATIC_LINKING),1)$/ifeq ($(STATIC_LINKING),retroarch)/' snes9x/libretro/Makefile.common
           make -C snes9x/libretro platform=emscripten CC=emcc CXX=em++ AR=emar -j2
           cp snes9x/libretro/*emscripten.bc core.a
           em++ -O3 -Isnes9x/libretro bridge.cpp core.a --no-entry -sMODULARIZE -sEXPORT_NAME=Snes -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=4MB -sEXPORTED_FUNCTIONS=_malloc,_free -o web/core.js

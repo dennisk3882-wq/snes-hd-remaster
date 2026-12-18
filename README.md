@@ -2,6 +2,7 @@
 
 Lauf 50400725550 erzeugte native Objekte. GitHub Actions kompiliert nun mit
 emcc und em++ und verlinkt den Core mit dem Browser-Frontend. Der Branch
+`browser` wird automatisch erzeugt.
 Render veröffentlicht über render.yaml nur dessen Verzeichnis `web` als Static Site.
 
 ## Lokal testen
