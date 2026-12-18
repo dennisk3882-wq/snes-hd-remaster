@@ -24,6 +24,8 @@ public final class Player extends Activity {
         setContentView(web);
         web.setKeepScreenOn(true);
         web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);

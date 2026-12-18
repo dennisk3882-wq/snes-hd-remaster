@@ -41,3 +41,9 @@ EMSCRIPTEN_KEEPALIVE void tick(unsigned mask) {
 extern "C" EMSCRIPTEN_KEEPALIVE void *workRam() {
     return retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
 }
+extern "C" EMSCRIPTEN_KEEPALIVE void *saveRam() {
+    return retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+}
+extern "C" EMSCRIPTEN_KEEPALIVE size_t saveSize() {
+    return retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+}

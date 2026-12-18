@@ -46,3 +46,19 @@ Optionaler lokaler Test mit der europäischen 512-KiB-Version außerhalb des Rep
 
 Der Test verwendet Chromium mit lokal abgefangenen Anfragen. Er startet
 einen Spielstand und kontrolliert den Boden, Stufen, einen Busch und vier Röhrenfarben nach Bewegung und Sprüngen.
+
+## Android
+
+Android 10 oder neuer, System WebView aktuell halten. Die App startet im
+Querformat und benötigt keine Internetberechtigung. Über „ROM öffnen“ eine
+lokale SFC, SMC oder eine ZIP mit SFC/SMC als erstem Eintrag auswählen.
+Die ROM muss bei jedem Start neu ausgewählt werden. Reguläre Speicherstände
+(SRAM) werden pro ROM lokal gesichert. Eine Deinstallation löscht sie.
+„Neu“ beendet den laufenden Durchgang. Die App bietet keine Sofortspeicherung.
+Licht, Sprungschatten und Röhrenspiegelungen sind angenäherte Bildschirmeffekte
+für die unterstützte Spielversion. Figuren und Hintergründe bleiben im Original.
+
+Der Workflow erzeugt im Branch browser unter out/player.apk ein **unsigniertes**
+Paket. Für eine Installation mit Android SDK apksigner und eigenem Keystore
+signieren. Den Schlüssel für Updates privat sichern. Der Emulator-Test nutzt
+einen separaten Einmalschlüssel und ausschließlich das eingebaute Testspiel.

@@ -38,3 +38,15 @@ p{font-size:14px;color:#bfc3df}
   #pad button:nth-child(10),#pad button:nth-child(11){left:84%;top:91%;font-size:3vh;width:9vw;height:10vh;border-radius:2vh}
   #pad button:nth-child(11){left:94%}
 }
+@media (orientation:landscape) and (min-aspect-ratio:3/2){
+  body:not(.running){background:linear-gradient(90deg,#061328f7,#0b2144b3 42%,#09244110 80%),url('valley.png') center/cover;text-align:left}
+  body:not(.running) main{padding-left:6vw}
+  body:not(.running) header{justify-content:flex-start;font-weight:900;margin:0;padding-top:13vh;font-size:10vh}
+  body:not(.running) p{color:white;font-size:3.5vh}
+  body:not(.running) #launch{margin:9vh 0}
+  body:not(.running) #launch label,body:not(.running) #launch button{display:inline-block;padding:3vh 2.5vw;font-size:4vh;font-weight:600}
+  body:not(.running) #launch label{background:#65f2cf;color:#101224;border:0}
+  body:not(.running) #demo{background:#091729ab;color:white;border:1px solid #ffffff99;margin-left:1vw}
+  body:not(.running) p:not(#info){display:none}
+  body:not(.running) a{font-size:3vh}
+}

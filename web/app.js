@@ -134,6 +134,7 @@ async function start(file){
     if(new TextDecoder().decode(bytes.slice(header+0x7fc0,header+0x7fd0))==="SUPER MARIOWORLD") playerCore=core
     core._free(ptr)
     if(!fps)throw Error('ROM konnte nicht geladen werden')
+    if(!testing)await connectSaves(core,bytes)
     document.body.classList.add("running")
     $('pause').disabled=false
     $('info').textContent=(testing?'Spieltest':'Lokale ROM')+' · '+fps.toFixed(2)+' Hz'
@@ -147,7 +148,7 @@ async function start(file){
       requestAnimationFrame(loop)
     }
     requestAnimationFrame(loop)
-  }catch(err){$('info').textContent=err.message+' · Neu zum Wiederholen'}
+  }catch(err){$('launch').hidden=false;$('rom').value='';$('info').textContent=err.message+' · Neu zum Wiederholen'}
 }
 $('demo').onclick=()=>start()
 $('rom').onchange=e=>e.target.files[0]&&start(e.target.files[0])
@@ -165,4 +166,35 @@ async function importSelection(kind){
   const blob=await res.blob()
   if(kind==='rom') return start(blob)
   return $('texture').onchange({target:{files:[blob]}})
+}
+
+// Store only cartridge SRAM. No ROM bytes or file handles are persisted.
+async function connectSaves(core,bytes){
+  const n=core._saveSize(), ptr=core._saveRam()
+  if(!ptr || !n || n>524288)return
+  try{
+    const digest=await crypto.subtle.digest('SHA-256',bytes)
+    const key='sram:'+btoa(String.fromCharCode(...new Uint8Array(digest)))
+    let previous=localStorage.getItem(key)
+    if(previous){
+      const restored=Uint8Array.from(atob(previous),c=>c.charCodeAt(0))
+      if(restored.length===n)core.HEAPU8.set(restored,ptr)
+    }
+    function sync(){
+      let data=''
+      for(let i=0;i<n;i+=8192){
+        data+=String.fromCharCode(...core.HEAPU8.subarray(ptr+i,ptr+Math.min(i+8192,n)))
+      }
+      const encoded=btoa(data)
+      if(encoded===previous)return
+      try{
+        localStorage.setItem(key,encoded)
+        previous=encoded
+      }catch{ $('reset').textContent='Speicher voll' }
+    }
+    setInterval(sync,2000)
+    addEventListener('pagehide',sync)
+    document.addEventListener('visibilitychange',sync)
+    $('reset').onclick=()=>{sync();location.reload()}
+  }catch{ $('reset').textContent='Ohne Speicher' }
 }

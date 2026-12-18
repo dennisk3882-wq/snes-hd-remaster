@@ -1,0 +1,33 @@
+name: Android offline smoke test
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["SNES WebAssembly build"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  emulator:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: browser
+          persist-credentials: false
+      - name: Sign disposable emulator copy
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          keytool -genkeypair -keystore /tmp/test.p12 -alias test -storepass android -keyalg RSA -dname CN=Test
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/test.p12 --ks-pass pass:android --out test.apk out/player.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          script: python3 android/smoke.py
