@@ -1,4 +1,5 @@
-let playerCore
+let depthBuffer=0, depthStride=0
+let playerCore, skipDisplay=false
 const $=id=>document.getElementById(id)
 const screenCanvas=document.querySelector('canvas'), ctx=screenCanvas.getContext('2d')
 const raw=document.createElement('canvas'), view=raw.getContext('2d')
@@ -37,9 +38,12 @@ function sample(x,y){
 function draw(){
   const {width:w,height:h}=raw
   ctx.imageSmoothingEnabled=false
-  ctx.drawImage(raw,0,0,w*4,h*4)
+  const outdoors=playerCore && $("hd").checked && landscape(ctx,playerCore,depthBuffer,depthStride,pixels)
+  if(!outdoors)
+    ctx.drawImage(raw,0,0,w*4,h*4)
   const data=new Uint32Array(pixels.data.buffer)
   let hits=$('hd').checked && !testing ? meadow(ctx,data,w,h)+pipes(ctx,data,w,h) : 0
+  if(outdoors) goldBlocks(ctx,data,w,h,playerCore,depthBuffer,depthStride)
   if($('hd').checked) for(const [tile,img] of patterns){
     const anchor=tile.findIndex(c=>c!==tile[0])
     if(anchor<0)continue
@@ -51,10 +55,13 @@ function draw(){
       hits++
     }
   }
-  if(playerCore && $("hd").checked) lightScene(ctx,playerCore,data,w,h)
+  if(playerCore && $("hd").checked) lightScene(ctx,playerCore,data,w,h,outdoors)
   $('hits').textContent=hits+' Treffer'
 }
-function frame(heap,p,w,h,stride){
+function frame(heap,p,w,h,stride,depth){
+  if(skipDisplay)return
+  depthBuffer=depth
+  depthStride=stride
   if(raw.width!==w||raw.height!==h||!pixels){
     raw.width=w;raw.height=h
     screenCanvas.width=w*4;screenCanvas.height=h*4
@@ -143,7 +150,11 @@ async function start(file){
       if(paused||document.hidden)due=now
       else{
         due=Math.max(due,now-50)
-        while(due<=now){core._tick(update());due+=1000/fps}
+        while(due<=now){
+          due+=1000/fps
+          skipDisplay=due<=now
+          core._tick(update())
+        }
       }
       requestAnimationFrame(loop)
     }

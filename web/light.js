@@ -1,5 +1,5 @@
 // Local screen-space lighting. Read only the original game's player and camera coordinates.
-function lightScene(ctx,core,frame,w,h) {
+function lightScene(ctx,core,frame,w,h,outdoors) {
   const base=core._workRam()
   if(!base || w!==256)return
   const ram=core.HEAPU8.subarray(base,base+0x20000)
@@ -19,6 +19,7 @@ function lightScene(ctx,core,frame,w,h) {
   }
   ctx.save()
   ctx.scale(4,4)
+  if(outdoors)landingDust(ctx,ram,x,foot,word(0x1a),word(0x1c))
   if(floor<h-2){
     const jump=Math.min(1,(floor-foot)/80)
     ctx.save()
@@ -53,3 +54,42 @@ function lightScene(ctx,core,frame,w,h) {
   ctx.fillRect(x-19,foot-height-12,30,30)
   ctx.restore()
 }
+
+// Integrate landing dust in world space with the emulated frame counter.
+const landingDust = (() => {
+  let previous, airborne=false
+  const grains=[]
+  return (ctx,ram,x,foot,cameraX,cameraY)=>{
+    const tick=ram[0x14]
+    if(tick!==previous){
+      if(((tick-previous)&255)>5){
+        grains.length=0
+        airborne=false
+      }
+      previous=tick
+      for(let i=grains.length-1;i>=0;i--){
+        const p=grains[i]
+        p.x+=p.dx
+        p.y+=p.dy
+        p.dy+=.045
+        if(++p.age>=18)grains.splice(i,1)
+      }
+      if(airborne && !ram[0x72] && !ram[0x75] && !ram[0x74]){
+        for(let i=0;i<10;i++){
+          grains.push({x:x+cameraX,y:foot+cameraY-1,age:0,
+            dx:(i%2?1:-1)*(.35+i*.09),dy:-.45-.18*(i%4)})
+        }
+      }
+      airborne=!!ram[0x72]
+    }
+    ctx.save()
+    ctx.fillStyle='#ffedaf'
+    for(const p of grains){
+      ctx.globalAlpha=.72*(1-p.age/18)
+      ctx.beginPath()
+      ctx.arc(p.x-cameraX,p.y-cameraY,.45+p.age*.058,0,Math.PI*2)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+})()

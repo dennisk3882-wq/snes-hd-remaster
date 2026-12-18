@@ -62,3 +62,13 @@ Der Workflow erzeugt im Branch browser unter out/player.apk ein **unsigniertes**
 Paket. Für eine Installation mit Android SDK apksigner und eigenem Keystore
 signieren. Den Schlüssel für Updates privat sichern. Der Emulator-Test nutzt
 einen separaten Einmalschlüssel und ausschließlich das eingebaute Testspiel.
+
+## Android 0.2 · Panorama
+
+In Yoshi’s Island 1 und 2 nutzt der Renderer im Außenbereich zusätzlich die
+Tiefenwerte von Snes9x. Die Landschaft scrollt langsamer als das Gelände.
+Lichtpunkte auf dem See, Pollen, goldene Blöcke und Staub beim Landen folgen
+dem Spieltakt. HD ×4 schaltet den Austausch ab und wieder an. Die Ebenenerkennung
+ist an den festgelegten Core und die getesteten Farben gebunden. Bei abweichenden
+Szenen bleibt der ursprüngliche Hintergrund erhalten. Figuren sind weiterhin
+Originalsprites. Der Wasserfall gehört zur Panoramagrafik.

@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         name = route.request.url.split('/')[-1]
         if route.request.method == 'GET' and name in {
             'index.html','app.js','style.css','demo.js','core.js','core.wasm',
-            'pipes.js','light.js','meadow.js','meadow.png'
+            'pipes.js','scenery.js','lagoon.png','leaves.png','light.js','meadow.js','meadow.png'
         }:
             route.fulfill(path=root/name)
         else:
@@ -38,6 +38,7 @@ with sync_playwright() as pw:
         core.HEAPU8.set(bytes,ptr)
         if (!core._boot(ptr,bytes.length)) throw Error('Boot failed')
         core._free(ptr)
+        playerCore=core
     }""", base64.b64encode(rom).decode())
     for i, step in enumerate(steps):
         page.evaluate('([n,k])=>{for(let j=0;j<n;j++)core._tick(k)}', step)
@@ -56,9 +57,9 @@ with sync_playwright() as pw:
         # Compare actual rendered pixels with the source at known positions.
         checks = {
             38: [(185,153,True), (200,179,True)],
-            49: [(17,156,True), (55,173,True), (193,190,False)],
+            49: [(17,156,True), (55,173,True), (193,190,True), (80,80,True)],
             61: [(40,170,True)],
-            65: [(18,174,True), (63,151,True), (62,180,True)]
+            65: [(185,70,True), (18,174,True), (63,151,True), (62,180,True)]
         }
         for x,y,replaced in checks.get(i, []):
             changed = page.evaluate("""([x,y])=>{

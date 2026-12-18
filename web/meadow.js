@@ -3,12 +3,15 @@ const meadow = (() => {
   const image = new Image()
   image.src = 'meadow.png'
   const atlas = document.createElement('canvas')
-  atlas.width = 256
+  atlas.width = 512
   atlas.height = 192
   const brush = atlas.getContext('2d')
   image.onload = () => {
     brush.imageSmoothingQuality = 'high'
     brush.drawImage(image, 0, 0, 256, 192)
+    brush.setTransform(-1,0,0,1,512,0)
+    brush.drawImage(image, 0, 0, 256, 192)
+    brush.resetTransform()
   }
   const rgba = (r,g,b) => (0xff000000 | b<<16 | g<<8 | r) >>> 0
   const green = rgba(0,206,0), edge = rgba(0,121,74), black = rgba(0,0,0)
@@ -32,8 +35,8 @@ const meadow = (() => {
     ctx.save()
     ctx.clip(mask)
     for (let y=origin%38; y<h; y+=38)
-      for (let x=offset-64; x<w; x+=64)
-        ctx.drawImage(atlas,0,40,256,152,x*4,y*4,256,152)
+      for (let x=offset-128; x<w; x+=128)
+        ctx.drawImage(atlas,0,40,512,152,x*4,y*4,512,152)
     ctx.restore()
 
     // Trace an outlined turf cross-section inward towards its soil.
@@ -56,12 +59,12 @@ const meadow = (() => {
           }
           if (d>=limit || !hasEdge || !hasShade || !isDirt(p[i+d*step])) continue
           if (step===w) {
-            ctx.drawImage(atlas,((x-offset+64)%64)*4,0,4,32,x*4,y*4,4,d*4)
+            ctx.drawImage(atlas,((x-offset+128)%128)*4,0,4,32,x*4,y*4,4,d*4)
           } else {
             ctx.save()
             ctx.translate((step===1?x:x+1)*4,y*4)
             ctx.transform(0,1,step,0,0,0)
-            ctx.drawImage(atlas,(y%64)*4,0,4,32,0,0,4,d*4)
+            ctx.drawImage(atlas,(y%128)*4,0,4,32,0,0,4,d*4)
             ctx.restore()
           }
         }
@@ -86,8 +89,8 @@ const meadow = (() => {
         break
       }
       if (anchor<0) continue
-      // Unwrap the repeating 16px pattern to keep the 64px material world-aligned.
-      offset = (offset + ((anchor-offset+72)%16)-8 + 64)%64
+      // Unwrap the repeating 16px pattern to keep the 128px material world-aligned.
+      offset = (offset + ((anchor-offset+136)%16)-8 + 128)%128
       if (!count) relief(ctx,data,w,h,y%16)
       let start = 0, depth = 0
       for (let x=0; x<=w; x++) {
@@ -103,8 +106,8 @@ const meadow = (() => {
         if (d===depth) continue
         if (depth) {
           for (let left=start; left<x;) {
-            const u=(left-offset+64)%64
-            const width=Math.min(x-left,64-u)
+            const u=(left-offset+128)%128
+            const width=Math.min(x-left,128-u)
             ctx.drawImage(atlas,u*4,0,width*4,32,left*4,y*4,width*4,32)
             left+=width
           }
