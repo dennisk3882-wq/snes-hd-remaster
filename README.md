@@ -32,3 +32,17 @@ Snes9x unterliegt den [Lizenzbedingungen des Projekts](https://github.com/libret
 Automatischer Test bei laufendem lokalem Server mit Python, Playwright und Chromium
 
     python3 tests/player.py
+
+## Wiese in 2,5D
+
+Die Option HD ×4 aktiviert automatisch die neue Gras- und Erdtextur auf
+erkannten geraden Plattformen. Das Material folgt dem Bildlauf, solange
+die typische Graskante sichtbar bleibt. Andere Paletten, Schrägen und
+Röhren bleiben unverändert. Die PNG-Datei enthält nur das neue Material.
+
+Optionaler lokaler Test mit der europäischen 512-KiB-Version außerhalb des Repos
+
+    python3 tests/meadow.py ../snes-player/web /privat/spiel.sfc
+
+Der Test verwendet Chromium mit lokal abgefangenen Anfragen. Er startet
+einen Spielstand und kontrolliert den Boden nach Bewegung und Sprüngen.
