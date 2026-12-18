@@ -1,0 +1,21 @@
+name: SNES WebAssembly build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: libretro/snes9x
+          path: snes9x
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.64'
+      - name: Compile core
+        run: make -C snes9x/libretro platform=emscripten -j2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snes9x-core
+          path: snes9x/libretro/*libretro*
+          if-no-files-found: error
