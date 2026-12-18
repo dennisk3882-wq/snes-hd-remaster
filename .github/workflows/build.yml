@@ -30,7 +30,7 @@ jobs:
           sed -i 's/^ifeq ($(STATIC_LINKING),1)$/ifeq ($(STATIC_LINKING),retroarch)/' snes9x/libretro/Makefile.common
           make -C snes9x/libretro platform=emscripten CC=emcc CXX=em++ AR=emar -j2
           cp snes9x/libretro/*emscripten.bc core.a
-          em++ -O3 -Isnes9x/libretro bridge.cpp core.a --no-entry -sMODULARIZE -sEXPORT_NAME=Snes -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=4MB -sEXPORTED_FUNCTIONS=_malloc,_free -o web/core.js
+          em++ -O3 -Isnes9x/libretro -Isnes9x bridge.cpp core.a --no-entry -sMODULARIZE -sEXPORT_NAME=Snes -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=4MB -sEXPORTED_FUNCTIONS=_malloc,_free -o web/core.js
           cp snes9x/LICENSE web/LICENSE.txt
       - uses: actions/upload-artifact@v4
         with:

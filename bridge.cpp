@@ -1,3 +1,4 @@
+#include "gfx.h"
 #include "libretro.h"
 #include <emscripten.h>
 #include <cstdlib>
@@ -9,7 +10,12 @@ static bool environment(unsigned cmd, void *data) {
         *static_cast<retro_pixel_format*>(data) == RETRO_PIXEL_FORMAT_RGB565;
 }
 static void video(const void *p, unsigned w, unsigned h, size_t pitch) {
-    if (p) EM_ASM({ Module.frame(HEAPU16,$0>>1,$1,$2,$3>>1); },p,w,h,pitch);
+    if (!p) return;
+    const uintptr_t start = reinterpret_cast<uintptr_t>(GFX.Screen);
+    const uintptr_t delta = reinterpret_cast<uintptr_t>(p) - start;
+    const bool valid = GFX.ZBuffer && pitch == GFX.Pitch && delta / 2 + h * pitch / 2 <= GFX.ScreenSize;
+    const uint8_t *depth = valid ? GFX.ZBuffer + delta / 2 : nullptr;
+    EM_ASM({ Module.frame(HEAPU16,$0>>1,$1,$2,$3>>1,$4); },p,w,h,pitch,depth);
 }
 static size_t sound(const int16_t *p, size_t n) {
     EM_ASM({ Module.sound(HEAP16,$0>>1,$1,$2); },p,n,av.timing.sample_rate);
