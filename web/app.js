@@ -1,3 +1,4 @@
+let playerCore
 const $=id=>document.getElementById(id)
 const screenCanvas=document.querySelector('canvas'), ctx=screenCanvas.getContext('2d')
 const raw=document.createElement('canvas'), view=raw.getContext('2d')
@@ -50,6 +51,7 @@ function draw(){
       hits++
     }
   }
+  if(playerCore && $("hd").checked) lightScene(ctx,playerCore,data,w,h)
   $('hits').textContent=hits+' Treffer'
 }
 function frame(heap,p,w,h,stride){
@@ -128,8 +130,11 @@ async function start(file){
     const ptr=core._malloc(bytes.length)
     core.HEAPU8.set(bytes,ptr)
     const fps=core._boot(ptr,bytes.length)
+    const header=bytes.length%32768===512?512:0
+    if(new TextDecoder().decode(bytes.slice(header+0x7fc0,header+0x7fd0))==="SUPER MARIOWORLD") playerCore=core
     core._free(ptr)
     if(!fps)throw Error('ROM konnte nicht geladen werden')
+    document.body.classList.add("running")
     $('pause').disabled=false
     $('info').textContent=(testing?'Spieltest':'Lokale ROM')+' · '+fps.toFixed(2)+' Hz'
     let due=performance.now()
@@ -146,3 +151,18 @@ async function start(file){
 }
 $('demo').onclick=()=>start()
 $('rom').onchange=e=>e.target.files[0]&&start(e.target.files[0])
+
+function pauseGame(){
+  active.clear()
+  update()
+  if(!paused && !$('pause').disabled) $('pause').click()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()})
+
+async function importSelection(kind){
+  const res=await fetch('/selection',{cache:'no-store'})
+  if(!res.ok)return
+  const blob=await res.blob()
+  if(kind==='rom') return start(blob)
+  return $('texture').onchange({target:{files:[blob]}})
+}

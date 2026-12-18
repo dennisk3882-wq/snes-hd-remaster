@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         name = route.request.url.split('/')[-1]
         if route.request.method == 'GET' and name in {
             'index.html','app.js','style.css','demo.js','core.js','core.wasm',
-            'pipes.js','meadow.js','meadow.png'
+            'pipes.js','light.js','meadow.js','meadow.png'
         }:
             route.fulfill(path=root/name)
         else:

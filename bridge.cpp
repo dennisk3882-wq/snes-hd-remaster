@@ -37,3 +37,7 @@ EMSCRIPTEN_KEEPALIVE void tick(unsigned mask) {
     retro_run();
 }
 }
+
+extern "C" EMSCRIPTEN_KEEPALIVE void *workRam() {
+    return retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+}

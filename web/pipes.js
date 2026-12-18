@@ -1,4 +1,5 @@
 // Painted at display resolution. Source coordinates remain in SNES pixels.
+const visiblePipes=[]
 const pipes = (() => {
   const rgb = (r,g,b) => (0xff000000 | b<<16 | g<<8 | r) >>> 0
   const white=rgb(239,247,255), black=rgb(0,0,0)
@@ -57,6 +58,7 @@ const pipes = (() => {
 
   return (ctx,p,w,h)=>{
     let hits=0
+    visiblePipes.length=0
     const drawn=new Set()
     for(let i=0;i<p.length;i++){
       let x=i%w, y=Math.floor(i/w), mat
@@ -100,6 +102,7 @@ const pipes = (() => {
           a=b
         }
       }
+      visiblePipes.push({x,y,depth})
       hits++
       // Only process the first unobstructed band of the rim.
       i+=Math.max(0,width-stripe-1)

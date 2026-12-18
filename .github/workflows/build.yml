@@ -36,10 +36,12 @@ jobs:
         with:
           name: browser
           path: web
+      - name: Assemble offline Android package
+        run: bash android/build.sh
       - name: Publish browser files
         run: |
           git config user.name github-actions
           git config user.email github-actions[bot]@users.noreply.github.com
-          git add web
+          git add web out/player.apk
           git commit -m "Browser build $GITHUB_SHA"
           git push origin HEAD:browser --force

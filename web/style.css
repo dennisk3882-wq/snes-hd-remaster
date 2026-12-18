@@ -8,3 +8,33 @@ button,#launch label{font:inherit;color:white;border:1px solid #656593;border-ra
 #pad button{padding:14px 0;font-size:14px;touch-action:none}
 #pad .on,#demo{background:#66edce;color:#101224}
 p{font-size:14px;color:#bfc3df}
+
+@media (orientation:landscape) and (min-aspect-ratio:3/2){
+  body{margin:0;width:100%;height:100dvh;background:radial-gradient(ellipse at top,#202948,#080b17)}
+  body:not(.running) canvas,body:not(.running) #pad,body:not(.running) details,
+  body:not(.running) #pause,body:not(.running) #reset{display:none}
+  body:not(.running) header{justify-content:center;font-size:8vh;padding-top:8vh;letter-spacing:.13em}
+  #launch{margin:10vh auto}
+  .running{overflow:hidden;touch-action:none;user-select:none}
+  .running canvas{position:absolute;inset:0;max-height:100dvh;max-width:57vw;width:auto;height:min(100dvh,49.875vw);margin:auto}
+  .running header{position:absolute;top:2vh;left:2vw;right:2vw;margin:0}
+  .running header strong,.running #info,.running details,.running a,.running p:not(:has(#hd)){display:none}
+  .running header button{width:15vw;padding:2vh;font-size:3.5vh}
+  .running p:has(#hd){position:absolute;bottom:2vh;left:2vw;width:16vw;font-size:0}
+  .running p label{font-size:3.5vh}
+  .running #hits{display:none}
+  #pad{display:block;margin:0}
+  #pad button{position:absolute;top:55%;left:11%;width:min(7vw,15vh);height:min(7vw,15vh);transform:translate(-50%,-50%);border-radius:40%;font-size:4vh;padding:0;box-shadow:0 .8vh #07091a}
+  #pad button:nth-child(1),#pad button:nth-child(3){top:26%;width:14vw;border-radius:2vh}
+  #pad button:nth-child(3){left:89%}
+  #pad button:nth-child(2){top:41%}
+  #pad button:nth-child(7){left:5%}
+  #pad button:nth-child(8){top:69%}
+  #pad button:nth-child(9){left:17%}
+  #pad button:nth-child(4){left:83%}
+  #pad button:nth-child(5){left:89%;top:41%}
+  #pad button:nth-child(6){left:95%}
+  #pad button:nth-child(12){left:89%;top:69%}
+  #pad button:nth-child(10),#pad button:nth-child(11){left:84%;top:91%;font-size:3vh;width:9vw;height:10vh;border-radius:2vh}
+  #pad button:nth-child(11){left:94%}
+}
