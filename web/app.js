@@ -39,11 +39,18 @@ function draw(){
   const {width:w,height:h}=raw
   ctx.imageSmoothingEnabled=false
   const outdoors=playerCore && $("hd").checked && landscape(ctx,playerCore,depthBuffer,depthStride,pixels)
-  if(!outdoors)
+  const enhanced=playerCore && $("hd").checked && w===256
+  if(!outdoors && enhanced) artwork(ctx,pixels,playerCore,depthBuffer,depthStride)
+  else if(!outdoors)
     ctx.drawImage(raw,0,0,w*4,h*4)
   const data=new Uint32Array(pixels.data.buffer)
   let hits=$('hd').checked && !testing ? meadow(ctx,data,w,h)+pipes(ctx,data,w,h) : 0
-  if(outdoors) goldBlocks(ctx,data,w,h,playerCore,depthBuffer,depthStride)
+  if(outdoors && playerCore.HEAPU8[playerCore._workRam()+0x100]===20) goldBlocks(ctx,data,w,h,playerCore,depthBuffer,depthStride)
+  if(enhanced){
+    portrait(ctx,data,w,h,playerCore,depthBuffer,depthStride)
+    coinFaces(ctx,data,w,h,playerCore)
+    enemyDetails(ctx,data,w,h,playerCore,depthBuffer,depthStride)
+  }
   if($('hd').checked) for(const [tile,img] of patterns){
     const anchor=tile.findIndex(c=>c!==tile[0])
     if(anchor<0)continue

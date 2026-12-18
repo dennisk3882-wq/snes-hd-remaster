@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         name = route.request.url.split('/')[-1]
         if route.request.method == 'GET' and name in {
             'index.html','app.js','style.css','demo.js','core.js','core.wasm',
-            'pipes.js','scenery.js','lagoon.png','leaves.png','light.js','meadow.js','meadow.png'
+            'pipes.js','art.js','scenery.js','lagoon.png','leaves.png','light.js','meadow.js','meadow.png'
         }:
             route.fulfill(path=root/name)
         else:
@@ -56,10 +56,14 @@ with sync_playwright() as pw:
             }"""), i
         # Compare actual rendered pixels with the source at known positions.
         checks = {
+            3: [(50,50,True)],
+            14: [(1,4,True)],
+            16: [(25,174,True)],
+            21: [(115,126,True), (175,122,True), (228,182,True)],
             38: [(185,153,True), (200,179,True)],
             49: [(17,156,True), (55,173,True), (193,190,True), (80,80,True)],
             61: [(40,170,True)],
-            65: [(185,70,True), (18,174,True), (63,151,True), (62,180,True)]
+            65: [(65,63,True), (249,151,True), (185,70,True), (18,174,True), (63,151,True), (62,180,True)]
         }
         for x,y,replaced in checks.get(i, []):
             changed = page.evaluate("""([x,y])=>{
@@ -68,5 +72,5 @@ with sync_playwright() as pw:
                 return src.some((v,i)=>v!==dst[i])
             }""",[x,y])
             assert changed == replaced, (i,x,y)
-    print('Ground, steps, bush and four pipe palettes passed')
+    print('Title, map, player, enemies, coin, ground, foliage and pipes passed')
     browser.close()

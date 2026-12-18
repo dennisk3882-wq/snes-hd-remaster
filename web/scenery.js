@@ -1,33 +1,25 @@
 // The pinned Snes9x core writes depth 1 for the backdrop and 43 for low
-// priority BG1. Only use these values on the two verified outdoor maps.
+// priority BG1. Apply to the title menus and two verified outdoor maps.
 const landscape = (() => {
   const panorama = new Image(), leaves = new Image()
   panorama.src='lagoon.png'
   leaves.src='leaves.png'
-  const cutout=document.createElement('canvas')
-  const foreground=cutout.getContext('2d')
-  let time=0, lastFrame=0, layer
+  let time=0, lastFrame=0
   return function paint(ctx,core,depth,stride,pixels) {
     const {width:w,height:h}=pixels
     if(!depth || w!==256 || h!==224 || !panorama.naturalWidth || !leaves.naturalWidth)return false
     const mem=core.HEAPU8
     const ram=core._workRam()
     const level=mem[ram+0x13bf]
-    if(mem[ram+0x100]!==20 || (level!==41 && level!==42) || mem[ram+0x1493])return false
+    const title=mem[ram+0x100]>=6 && mem[ram+0x100]<=10
+    if(!title && (mem[ram+0x100]!==20 || (level!==41 && level!==42) || mem[ram+0x1493]))return false
     const word=i=>mem[ram+i]+256*mem[ram+i+1]
     const scroll=word(0x1a), elevation=word(0x1c)
     const counter=mem[ram+0x14]
     time+=Math.min(4,(counter-lastFrame+256)%256)
     lastFrame=counter
 
-    if(cutout.width!==w || cutout.height!==h) {
-      cutout.width=w
-      cutout.height=h
-      layer=foreground.createImageData(w,h)
-    }
-    layer.data.fill(0)
     const rgb=new Uint32Array(pixels.data.buffer)
-    const dst=new Uint32Array(layer.data.buffer)
     let background=0, daylight=0, signature=0
     const shrubs=new Path2D()
     for(let y=0;y<h;y++){
@@ -39,7 +31,7 @@ const landscape = (() => {
           background++
           if(level===42 ? (rgb[i]===0xff006921 || rgb[i]===0xff007942) : (rgb[i]===0xffbd6100 || rgb[i]===0xffd6b673))signature++
           if(rgb[i]!==0xff000000)daylight++
-        }else if(x<w)dst[i]=rgb[i]
+        }
         const leaf=z===43 && (rgb[i]===0xff00ce00 || rgb[i]===0xff008600 || rgb[i]===0xff105900 || rgb[i]===0xff00ff00)
         if(leaf && run<0) run=x
         if(!leaf && run>=0){
@@ -48,13 +40,12 @@ const landscape = (() => {
         }
       }
     }
-    if(signature<500 || background<2000 || daylight<background*.9)return false
-    foreground.putImageData(layer,0,0)
+    if((!title && signature<500) || background<2000 || daylight<background*.9)return false
     ctx.save()
     ctx.imageSmoothingEnabled=true
     // The panorama moves more slowly than the playable terrain.
     const u=Math.min(1,scroll/6300)
-    const left=level===42 ? 480+210*u : 20+610*u
+    const left=title ? 835 : level===42 ? 480+210*u : 20+610*u
     const top=Math.max(0,Math.min(60,30+(elevation-192)*.18))
     ctx.drawImage(panorama,-left,-top,1920,960)
     const light=ctx.createLinearGradient(0,0,0,896)
@@ -80,8 +71,14 @@ const landscape = (() => {
       }
     }
     ctx.globalAlpha=1
+    if(title && mem[ram+0x100]>=8){
+      ctx.fillStyle="rgba(9,22,47,.65)"
+      ctx.beginPath()
+      ctx.roundRect(211,425,602,258,40)
+      ctx.fill()
+    }
     ctx.imageSmoothingEnabled=false
-    ctx.drawImage(cutout,0,0,1024,896)
+    artwork(ctx,pixels,core,depth,stride,true)
     ctx.clip(shrubs)
     ctx.imageSmoothingEnabled=true
     for(let y=-(elevation%128)*4;y<896;y+=512)

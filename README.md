@@ -72,3 +72,17 @@ dem Spieltakt. HD ×4 schaltet den Austausch ab und wieder an. Die Ebenenerkennu
 ist an den festgelegten Core und die getesteten Farben gebunden. Bei abweichenden
 Szenen bleibt der ursprüngliche Hintergrund erhalten. Figuren sind weiterhin
 Originalsprites. Der Wasserfall gehört zur Panoramagrafik.
+
+## Android 0.3 · Figuren und Karte
+
+HD ×4 rekonstruiert Konturen aus den Originalfarben und schattiert sichtbare
+Objekte anhand des Snes9x-Tiefenpuffers. Diese Stufe ist für die unterstützte
+Version in allen normalen 256-Pixel-Szenen verfügbar. Die Karte erhält eigene
+Land- und Wasserfarben. Titel und Spielauswahl verwenden das Panorama.
+Für erkannte Bilder des kleinen Mario, laufende rote Koopas, rote Panzer,
+offene Pflanzen und frontal sichtbare Münzen zeichnet art.js zusätzliche
+Formen. Der Renderer verwendet die sichtbaren Originalpixel als Anker.
+Andere Posen und Verdeckungen können zwischen den Detailstufen wechseln.
+Die zusätzlichen Formen sind keine vollständigen Animationssätze.
+Die Erkennung der beiden Außenlandschaften bleibt auf Yoshi’s Island 1 und 2
+begrenzt. HD deaktivieren zeigt das unveränderte SNES-Bild.
