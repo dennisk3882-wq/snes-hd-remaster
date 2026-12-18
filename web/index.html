@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SNES · HD Remaster</title>
+<link rel="stylesheet" href="style.css">
+<main>
+<header>SNES <strong>HD</strong> / 01 <button id="pause" disabled>Pause</button> <button id="reset">Neu</button></header>
+<canvas width="1024" height="896"></canvas>
+<p id="info">ROM bleibt lokal im Browser.</p>
+<section id="launch"><label>ROM öffnen<input id="rom" type="file" accept=".sfc,.smc"></label> <button id="demo">Spieltest starten</button></section>
+<div id="pad"></div>
+<p><label><input id="hd" type="checkbox" checked> HD ×4</label> · <span id="hits">0 Treffer</span></p>
+<details><summary>Eigene HD-Textur</summary>
+Pausieren und im Bild die linke obere Ecke eines 8×8-Musters antippen. Dann ein deckendes 32×32-PNG wählen.
+<input id="texture" type="file" accept="image/png" disabled></details>
+<p>Spieltest · Mit ← → den Kristall bewegen und HD umschalten.</p>
+<p>Pfeiltasten · Y/B/X/A auf A/Z/S/X · L/R auf Q/W · Select/Start auf Shift/Enter</p>
+<a href="LICENSE.txt">Snes9x · Lizenz</a>
+</main>
+<script src="core.js"></script><script src="demo.js"></script><script src="app.js"></script></html>
