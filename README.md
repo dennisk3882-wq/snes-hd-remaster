@@ -36,13 +36,13 @@ Automatischer Test bei laufendem lokalem Server mit Python, Playwright und Chrom
 ## Wiese in 2,5D
 
 Die Option HD ×4 aktiviert automatisch die neue Gras- und Erdtextur auf
-erkannten geraden Plattformen. Das Material folgt dem Bildlauf, solange
-die typische Graskante sichtbar bleibt. Andere Paletten, Schrägen und
-Röhren bleiben unverändert. Die PNG-Datei enthält nur das neue Material.
+erkannten Plattformen, Stufen und einzelnen Schrägen. Das Material folgt dem Bildlauf, solange
+die typische Graskante sichtbar bleibt. Stehende grüne, gelbe, blaue und graue
+Röhren bekommen eine Schattierung in ihrer Originalfarbe. Verdeckungen, andere Paletten und abgeschnittene Ränder können die Erkennung unterbrechen. Die PNG-Datei enthält nur das neue Material.
 
 Optionaler lokaler Test mit der europäischen 512-KiB-Version außerhalb des Repos
 
     python3 tests/meadow.py ../snes-player/web /privat/spiel.sfc
 
 Der Test verwendet Chromium mit lokal abgefangenen Anfragen. Er startet
-einen Spielstand und kontrolliert den Boden nach Bewegung und Sprüngen.
+einen Spielstand und kontrolliert den Boden, Stufen, einen Busch und vier Röhrenfarben nach Bewegung und Sprüngen.

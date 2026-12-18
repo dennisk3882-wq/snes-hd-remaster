@@ -13,7 +13,7 @@ assert hashlib.sha256(rom).hexdigest() == 'b5be1dba3012b6811a5660fbf2981cb23cdd1
 # Start, select file, confirm one player, dismiss intro, go right and jump.
 steps = [(330,0),(6,8),(80,0),(6,8),(60,0),(6,8),(620,0),(10,1),
          (260,0),(30,128),(65,0),(10,1),(180,0),(55,128),(65,0),(6,1),
-         (190,0),(42,128),(45,384),(45,128),(40,128),(48,384),(55,128)]
+         (190,0),(42,128),(45,384),(45,128),(40,128),(48,384),(13,130)] + [(47,387),(14,130)]*22
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         name = route.request.url.split('/')[-1]
         if route.request.method == 'GET' and name in {
             'index.html','app.js','style.css','demo.js','core.js','core.wasm',
-            'meadow.js','meadow.png'
+            'pipes.js','meadow.js','meadow.png'
         }:
             route.fulfill(path=root/name)
         else:
@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     }""", base64.b64encode(rom).decode())
     for i, step in enumerate(steps):
         page.evaluate('([n,k])=>{for(let j=0;j<n;j++)core._tick(k)}', step)
-        if i >= 16:
+        if 16 <= i <= 22:
             # Every column of the continuous bottom platform must be replaced.
             assert page.evaluate("""()=>{
                 const sample = () => ctx.getImageData(0,193*4,1024,1).data
@@ -53,5 +53,19 @@ with sync_playwright() as pw:
                 draw()
                 return hd.every((v,i)=>i%16!==0 || v!==original[i])
             }"""), i
-    print('Seven terrain checks passed')
+        # Compare actual rendered pixels with the source at known positions.
+        checks = {
+            38: [(185,153,True), (200,179,True)],
+            49: [(17,156,True), (55,173,True), (193,190,False)],
+            61: [(40,170,True)],
+            65: [(18,174,True), (63,151,True), (62,180,True)]
+        }
+        for x,y,replaced in checks.get(i, []):
+            changed = page.evaluate("""([x,y])=>{
+                const src=view.getImageData(x,y,1,1).data
+                const dst=ctx.getImageData(4*x,4*y,1,1).data
+                return src.some((v,i)=>v!==dst[i])
+            }""",[x,y])
+            assert changed == replaced, (i,x,y)
+    print('Ground, steps, bush and four pipe palettes passed')
     browser.close()

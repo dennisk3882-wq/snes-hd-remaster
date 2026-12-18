@@ -16,6 +16,59 @@ const meadow = (() => {
   const turf = new Set([green,edge,black,shadow,soil])
   let offset = 0
 
+  // Exposed soil below ledges and behind decorations can be disconnected
+  // from the horizontal grass strip. Clip the stone material to those runs.
+  function relief(ctx,p,w,h,origin) {
+    const isDirt = c => c===soil || c===stone
+    const mask = new Path2D()
+    for (let y=32; y<h; y++) {
+      for (let x=0; x<w;) {
+        if (!isDirt(p[y*w+x])) { x++; continue }
+        const start=x
+        while (x<w && isDirt(p[y*w+x])) x++
+        if (x-start>=3) mask.rect(start*4,y*4,(x-start)*4,4)
+      }
+    }
+    ctx.save()
+    ctx.clip(mask)
+    for (let y=origin%38; y<h; y+=38)
+      for (let x=offset-64; x<w; x+=64)
+        ctx.drawImage(atlas,0,40,256,152,x*4,y*4,256,152)
+    ctx.restore()
+
+    // Trace an outlined turf cross-section inward towards its soil.
+    // Vertical samples catch diagonal ramps, horizontal samples catch risers.
+    for (let y=32; y<h; y++) {
+      for (let x=0; x<w; x++) {
+        const i=y*w+x
+        if (p[i]!==green) continue
+        for (const step of [w,1,-1]) {
+          if (p[i-step]!==black || p[i+step]!==green) continue
+          if (step!==w && (x===0 || x===w-1)) continue
+          let d=2, hasEdge=false, hasShade=false
+          const limit=step===w ? h-y : step===1 ? w-x : x+1
+          while (d<limit && d<26) {
+            const c=p[i+d*step]
+            if (isDirt(c) || !turf.has(c) || (c===black && !hasEdge)) break
+            if (c===edge) hasEdge=true
+            if (c===shadow) hasShade=true
+            d++
+          }
+          if (d>=limit || !hasEdge || !hasShade || !isDirt(p[i+d*step])) continue
+          if (step===w) {
+            ctx.drawImage(atlas,((x-offset+64)%64)*4,0,4,32,x*4,y*4,4,d*4)
+          } else {
+            ctx.save()
+            ctx.translate((step===1?x:x+1)*4,y*4)
+            ctx.transform(0,1,step,0,0,0)
+            ctx.drawImage(atlas,(y%64)*4,0,4,32,0,0,4,d*4)
+            ctx.restore()
+          }
+        }
+      }
+    }
+  }
+
   return function paint(ctx,data,w,h) {
     if (!image.complete || !image.naturalWidth || w !== 256) return 0
     let count = 0
@@ -35,6 +88,7 @@ const meadow = (() => {
       if (anchor<0) continue
       // Unwrap the repeating 16px pattern to keep the 64px material world-aligned.
       offset = (offset + ((anchor-offset+72)%16)-8 + 64)%64
+      if (!count) relief(ctx,data,w,h,y%16)
       let start = 0, depth = 0
       for (let x=0; x<=w; x++) {
         const i = row+x
@@ -43,7 +97,7 @@ const meadow = (() => {
             data[i+7*w]===soil && (data[i+5*w]===black || data[i+5*w]===shadow)) {
           while (d<7 && turf.has(data[i+d*w])) d++
           if (d<7) d=0
-          else while (y+d<h && (data[i+d*w]===soil || data[i+d*w]===stone)) d++
+          else d=8
         }
         // Draw only uninterrupted runs. Stop at sprites, borders and text.
         if (d===depth) continue
@@ -51,12 +105,7 @@ const meadow = (() => {
           for (let left=start; left<x;) {
             const u=(left-offset+64)%64
             const width=Math.min(x-left,64-u)
-            for (let top=0; top<depth;) {
-              const v=top===0?0:8
-              const height=Math.min(depth-top,48-v)
-              ctx.drawImage(atlas,u*4,v*4,width*4,height*4,left*4,(y+top)*4,width*4,height*4)
-              top+=height
-            }
+            ctx.drawImage(atlas,u*4,0,width*4,32,left*4,y*4,width*4,32)
             left+=width
           }
           count++

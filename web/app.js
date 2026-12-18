@@ -38,7 +38,7 @@ function draw(){
   ctx.imageSmoothingEnabled=false
   ctx.drawImage(raw,0,0,w*4,h*4)
   const data=new Uint32Array(pixels.data.buffer)
-  let hits=$('hd').checked && !testing ? meadow(ctx,data,w,h) : 0
+  let hits=$('hd').checked && !testing ? meadow(ctx,data,w,h)+pipes(ctx,data,w,h) : 0
   if($('hd').checked) for(const [tile,img] of patterns){
     const anchor=tile.findIndex(c=>c!==tile[0])
     if(anchor<0)continue
