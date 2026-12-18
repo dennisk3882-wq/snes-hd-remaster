@@ -14,6 +14,10 @@ def button(text):
         adb('shell', 'uiautomator', 'dump', '/sdcard/controls.xml')
         document = ET.fromstring(adb('exec-out', 'cat', '/sdcard/controls.xml'))
         for el in document.iter('node'):
+            if el.get('text')=='Got it':
+                x,y,r,b=map(int,re.findall(r'[0-9]+',el.get('bounds')))
+                adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+                break
             if text in (el.get('text'), el.get('content-desc')):
                 x, y, right, bottom = map(int, re.findall(r'\d+', el.get('bounds')))
                 print('Found', text)

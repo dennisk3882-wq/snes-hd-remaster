@@ -14,7 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          path: suite
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
           ref: browser
+          path: package
           persist-credentials: false
       - name: Sign disposable emulator copy
         run: |
@@ -22,7 +27,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           keytool -genkeypair -keystore /tmp/test.p12 -alias test -storepass android -keyalg RSA -dname CN=Test
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/test.p12 --ks-pass pass:android --out test.apk out/player.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/test.p12 --ks-pass pass:android --out test.apk package/out/player.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -30,4 +35,4 @@ jobs:
           target: google_apis
           profile: pixel_7
           disable-animations: true
-          script: python3 android/smoke.py
+          script: python3 suite/android/smoke.py
