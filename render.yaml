@@ -1,0 +1,12 @@
+services:
+  - type: web
+    runtime: static
+    name: snes-hd-remaster
+    branch: browser
+    buildCommand: test -s web/core.wasm
+    staticPublishPath: ./web
+    autoDeployTrigger: commit
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
