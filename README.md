@@ -1,8 +1,7 @@
 # SNES HD Remaster
 
-GitHub Actions verlinkt den Core aus Lauf 50400725550 mit dem Browser-Frontend.
-Nach Ablauf des Artefakts kompiliert der Workflow den festgelegten Snes9x-Stand
-mit Emscripten 3.1.64 neu. Der Branch `browser` ist ausschließlich generiert.
+Lauf 50400725550 erzeugte native Objekte. GitHub Actions kompiliert nun mit
+emcc und em++ und verlinkt den Core mit dem Browser-Frontend. Der Branch
 Render veröffentlicht über render.yaml nur dessen Verzeichnis `web` als Static Site.
 
 ## Lokal testen
