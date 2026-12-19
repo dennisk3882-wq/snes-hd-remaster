@@ -85,19 +85,33 @@ function portrait(ctx,p,w,h,core,depth,stride){
   if(!depth || ram[0x100]!==20 || ram[0x19] || ram[0xdb3])return
   const screen=(pos,cam)=>((ram[pos]+256*ram[pos+1]-ram[cam]-256*ram[cam+1])<<16)>>16
   const cx=screen(0x94,0x1a)+8, cy=screen(0x96,0x1c)+12
-  for(let y=Math.max(0,cy-7);y<=Math.min(h-13,cy+6);y++){
-    for(let x=Math.max(8,cx-7);x<=Math.min(w-9,cx+7);x++){
+  for(let y=Math.max(0,cy-20);y<=Math.min(h-13,cy+20);y++){
+    for(let x=Math.max(8,cx-16);x<=Math.min(w-9,cx+16);x++){
       const i=y*w+x
-      if(p[i]!==0xff000052 || p[i-2]!==p[i] || p[i+2]!==p[i])continue
-      const dir=p[i+w+1]===0xff73dfff?1:-1
-      if(p[i+w+dir]!==0xff73dfff || p[i+w-dir]!==0xff7341ff ||
-          p[i+4*w+5*dir]!==0xff000000 || p[i+7*w+3*dir]!==0xffc5d7ff)continue
+      if(p[i]!==0xff000052 || p[i-1]!==p[i] || p[i+1]!==p[i] || p[i+2]!==p[i])continue
       const z=mem[depth+y*stride+x]
       if(z<36 || z>48 || (z&3) || mem[depth+(y+8)*stride+x]!==z)continue
+      if(p[i-2]!==p[i] && p[i+3]!==p[i]){
+        const front=p[i+w]===0xff73dfff && p[i+w+1]===0xff73dfff && p[i+4*w]===0xff000000
+        const back=p[i+w]===0xff7341ff && p[i+4*w]===0xff7341ff && [0xff000000,0xff000052].includes(p[i+8*w])
+        if(!front && !back)continue
+        ctx.save()
+        ctx.translate((x+1)*4,y*4)
+        ctx.scale(4,4)
+        drawSpin(ctx,front)
+        ctx.restore()
+        return true
+      }
+      const dir=p[i+w+1]===0xff73dfff?1:-1
+      if(p[i+w+dir]!==0xff73dfff || p[i+w-dir]!==0xff7341ff ||
+          p[i+4*w+5*dir]!==0xff000000)continue
+      const longPose=p[i+7*w+3*dir]!==0xffc5d7ff
+      if(longPose && p[i+9*w+3*dir]!==0xffc5d7ff)continue
       ctx.save()
       ctx.translate((x+.5)*4,y*4)
       ctx.scale(dir*4,4)
-      drawSuit(ctx,p,i,w,dir,y,h)
+      if(longPose)ctx.scale(1,1.15)
+      else drawSuit(ctx,p,i,w,dir,y,h)
       drawHead(ctx)
       ctx.restore()
       return true
@@ -332,4 +346,26 @@ function plant(g,x,y){
     g.restore()
   }
   g.restore()
+}
+
+function drawSpin(g,front){
+  blob(g,0,7.8,6.1,3.8,'#743115','#321824')
+  for(const x of [-5.8,5.8])blob(g,x,7.6,1.5,1.8,'#ffecba','#f18b53')
+  if(!front){
+    blob(g,0,4,6.3,4.2,'#ff6656','#bf0020')
+    blob(g,0,6.9,1.6,.64,'#692311','#440a18')
+    return
+  }
+  blob(g,0,7.6,5.8,4.2,'#fff6d8','#ed8945')
+  for(const x of [-2,2]){
+    blob(g,x,6.6,1.36,2,'#ffffff','#dce9ff')
+    blob(g,x,6.8,.67,1.35,'#4083ae','#0a152a')
+    blob(g,x,9.3,2.4,.95,'#452227','#2f1619')
+  }
+  blob(g,0,8.2,2.55,1.65,'#ffe9bd','#f58758')
+  blob(g,0,2.9,6.1,3.2,'#ff6656','#b40525')
+  blob(g,0,2,1.96,1.9,'#ffffff','#fff1ce')
+  g.strokeStyle='#e81922'
+  g.stroke(new Path2D('M-1 2.85 L-.7 1.18 L0 2.18 L.7 1.18 L1 2.85'))
+  blob(g,0,4.34,5.45,.91,'#ff5448','#980e21')
 }

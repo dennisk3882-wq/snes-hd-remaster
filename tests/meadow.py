@@ -41,7 +41,16 @@ with sync_playwright() as pw:
         playerCore=core
     }""", base64.b64encode(rom).decode())
     for i, step in enumerate(steps):
-        page.evaluate('([n,k])=>{for(let j=0;j<n;j++)core._tick(k)}', step)
+        matched = page.evaluate("""([n,k])=>{
+            const render=portrait
+            let count=0
+            portrait=(...args)=>{if(render(...args))count++}
+            try{for(let j=0;j<n;j++)core._tick(k)}
+            finally{portrait=render}
+            return count
+        }""", step)
+        if i in (17,18):
+            assert matched == step[0], (i,matched,step[0])
         if 16 <= i <= 22:
             # Every column of the continuous bottom platform must be replaced.
             assert page.evaluate("""()=>{
@@ -50,6 +59,9 @@ with sync_playwright() as pw:
                 $('hd').checked=false
                 draw()
                 const original = sample()
+                const native=new Uint32Array(pixels.data.buffer)
+                const rendered=new Uint32Array(ctx.getImageData(0,0,1024,896).data.buffer)
+                if(!native.every((v,i)=>rendered[(i>>8)*4096+(i%256)*4]===v))return false
                 $('hd').checked=true
                 draw()
                 return hd.every((v,i)=>i%16!==0 || v!==original[i])
