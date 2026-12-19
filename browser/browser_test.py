@@ -123,6 +123,15 @@ with sync_playwright() as pw:
   p.wait_for_function("document.querySelector('#status').textContent.includes('Figurentest') && document.querySelector('#status').textContent.includes('Läuft')")
   p.wait_for_function("!document.querySelector('#figureLive').hidden && document.querySelector('#figureLive').textContent.includes('Idle')",timeout=20000)
   assert p.locator('#scale').input_value()=='4'
+  # Verify the embedded original art is decoded, freestanding, and has 17
+  # non-identical visual frames rather than a static placeholder.
+  atlas=p.evaluate('''async()=>{const im=await PandaArt.load(), c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),out=[];for(let i=0;i<17;i++){g.clearRect(0,0,128,128);g.drawImage(im,i%5*128,Math.floor(i/5)*128,128,128,0,0,128,128);const a=g.getImageData(0,0,128,128).data;let opaque=0,clear=0,hash=2166136261;for(let j=0;j<a.length;j+=4){if(a[j+3]>200)opaque++;if(a[j+3]===0)clear++;for(let k=0;k<4;k++)hash=Math.imul(hash^a[j+k],16777619)}out.push({opaque,clear,hash})}return out}''')
+  assert len(set(x['hash'] for x in atlas))==17
+  assert all(x['opaque']>1500 and x['clear']>3000 for x in atlas),atlas
+  assert 'Panda' in p.locator('#figureLive').inner_text()
+  # Pixel colors of the actual emulated screen must include the HD panda.
+  assert shot(p)[1]>500
+  p.screenshot(path=f'dist/panda-{size[0]}.png',full_page=True)
   p.keyboard.down('ArrowRight')
   p.wait_for_function("document.querySelector('#figureLive').textContent.includes('Gehen')")
   p.keyboard.down('a')
@@ -161,7 +170,7 @@ with sync_playwright() as pw:
   assert p.locator('#figureLive').is_hidden()
   assert not requests,requests
   assert not errors,errors
-  print('PASS',size,'native figure idle / walk / run / jump / crouch / attack, 10 pose bindings, PNG animation sheet, export-import and original-mode fallback')
+  print('PASS',size,'17 isolated panda frames, native figure idle / walk / run / jump / crouch / attack, 10 pose bindings, PNG animation sheet, export-import and original-mode fallback')
 
 
   context.close()

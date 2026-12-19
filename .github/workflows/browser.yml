@@ -24,12 +24,12 @@ jobs:
       # correction, reuse its byte-verified native core; all tests still run.
       # Every other commit (or failed verification) recompiles.
       - name: Retrieve previously verified native core
-        if: github.event_name == 'push' && github.event.before == '4174b937671ac6a01a2fb514dfe2486b9c424ac5'
+        if: github.event_name == 'push' && github.event.before == '88b2f001566e4a474f1633b34dacb4c038a50c10'
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: browser-module
-          run-id: 50472197768
+          run-id: 50472537943
           github-token: ${{ github.token }}
           path: .verified-core
       - name: Verify native core and unchanged source
@@ -72,12 +72,13 @@ jobs:
           em++ browser/bridge.cpp /tmp/libsnes9x.a /tmp/libretro-common.a -I"$(dirname "$HEADER")" -O2 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createSNES -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -o dist/snes.js
       - name: Bundle and test
         run: |
-          cp browser/index.html browser/demo.js browser/layer-demo.js browser/figure-demo.js browser/figure-engine.js browser/textures.js browser/texture-ui.js browser/layer-ui.js browser/figure-ui.js dist/
+          cp browser/index.html browser/demo.js browser/layer-demo.js browser/figure-demo.js browser/figure-engine.js browser/panda-atlas-data.js browser/panda-art.js browser/textures.js browser/texture-ui.js browser/layer-ui.js browser/figure-ui.js dist/
           cp snes9x/LICENSE dist/LICENSE.txt
           node browser/smoke.cjs dist
           node browser/texture_test.cjs
           node browser/layer_test.cjs dist
           node browser/figure_test.cjs
+          node browser/panda_test.cjs
           node browser/native_figure_test.cjs dist
           python3 browser/package.py dist
       - uses: actions/upload-artifact@v4
@@ -97,6 +98,7 @@ jobs:
             dist/player-*.png
             dist/layers-*.png
             dist/figures-*.png
+            dist/panda-*.png
           if-no-files-found: ignore
 
       - name: Publish verified standalone HTML
@@ -108,5 +110,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/SNES-Offline-Player.html --clobber
           else
-            gh release create "$TAG" dist/SNES-Offline-Player.html --target "$GITHUB_SHA" --title "SNES Offline Player · Build ${GITHUB_RUN_NUMBER}" --notes "Verified offline SNES player, original homebrew test and generic layer-scoped texture workshop, native PPU layer inspector and own figure animation workshop. Non-commercial use; no commercial ROMs or game artwork included." --latest=false
+            gh release create "$TAG" dist/SNES-Offline-Player.html --target "$GITHUB_SHA" --title "SNES Offline Player · Build ${GITHUB_RUN_NUMBER}" --notes "Verified offline SNES player, original homebrew test and generic layer-scoped texture workshop, native PPU layer inspector and original animated panda sprite pack and own figure animation workshop. Non-commercial use; no commercial ROMs or game artwork included." --latest=false
           fi
