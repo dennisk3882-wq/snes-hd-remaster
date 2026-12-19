@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import shutil
+import shutil, json, base64, tempfile
 def shot(p):
  return p.locator('#screen').evaluate("c=>{const a=new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer);let h=2166136261;for(const x of a)h=Math.imul(h^x,16777619);return [h,new Set(a).size] }")
 with sync_playwright() as pw:
@@ -33,7 +33,62 @@ with sync_playwright() as pw:
   p.locator('#reset').click();p.wait_for_function("document.querySelector('#status').textContent.includes('Läuft')")
   assert not requests,requests
   assert not errors,errors
-  p.screenshot(path=f'dist/player-{size[0]}.png')
-  print('PASS',size,'boot / movement / pause / scale / touch-style button / reset / offline')
+  p.wait_for_timeout(1700)
+  p.locator('#scale').select_option('1')
+  p.locator('#textureToggle').click()
+  assert p.locator('#texturePanel').is_visible()
+  assert 'Pausiert' in p.locator('#status').inner_text()
+  screen=p.locator('#screen');screen.scroll_into_view_if_needed()
+  box=screen.bounding_box()
+  motif=screen.evaluate('''c=>{const{width:w,height:h}=c,a=new Uint32Array(c.getContext('2d').getImageData(0,0,w,h).data.buffer),bg=a[0];let x=w,y=h;for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(a[j*w+i]!==bg){x=Math.min(x,i);y=Math.min(y,j)}return{x,y,w,h}}''')
+  assert motif['x']<motif['w'] and motif['y']<motif['h'],motif
+  ratio=min(box['width']/motif['w'],box['height']/motif['h'])
+  pos={'x':(box['width']-motif['w']*ratio)/2+(motif['x']+.5)*ratio,'y':(box['height']-motif['h']*ratio)/2+(motif['y']+.5)*ratio}
+  screen.click(position=pos)
+  assert p.locator('#textureApply').is_enabled(),p.locator('#textureStatus').inner_text()
+  p.locator('#textureExample').click()
+  p.locator('#textureName').fill('Kristall-Test')
+  p.locator('#textureApply').click()
+  assert p.locator('#scale').input_value()=='4'
+  assert p.locator('#textureCount').inner_text().startswith('1 /')
+  assert p.locator('#textureHits').inner_text()=='1 Treffer'
+  assert shot(p)[1]>2
+  # The editor uses a separately-authored texture; no source pixels are exported.
+  with p.expect_download() as dl:
+   p.locator('#textureExport').click()
+  filename=dl.value.path()
+  pack=json.loads(Path(filename).read_text())
+  assert len(pack['rules'])==1 and set(pack['rules'][0])=={'sig','name','pixels'}
+  assert len(pack['rules'][0]['pixels'])==5464
+  p.get_by_role('button',name='Entfernen: Kristall-Test').click()
+  assert p.locator('#textureCount').inner_text().startswith('0 /')
+  p.locator('#textureImport').set_input_files(filename)
+  p.wait_for_function("document.querySelector('#textureCount').textContent.startsWith('1 /')")
+  assert p.locator('#textureHits').inner_text()=='1 Treffer'
+  # Local project should survive a restart of the same ROM.
+  p.locator('#textureToggle').click()
+  p.locator('#pause').click()
+  p.keyboard.down('ArrowRight');p.wait_for_timeout(500);p.keyboard.up('ArrowRight')
+  assert p.locator('#textureHits').inner_text()=='1 Treffer'
+  p.locator('#reset').click()
+  p.wait_for_function("document.querySelector('#status').textContent.includes('Läuft')")
+  p.wait_for_timeout(1000)
+  assert p.locator('#textureHits').inner_text()=='1 Treffer'
+  p.locator('#textureToggle').click()
+  assert p.locator('#textureCount').inner_text().startswith('1 /')
+  # Validate actual PNG loading and brush drawing on an isolated generated fixture.
+  data=p.evaluate('''()=>{let c=document.createElement('canvas');c.width=c.height=32;let x=c.getContext('2d');x.fillStyle='#ff3399';x.fillRect(4,4,24,24);return c.toDataURL('image/png').split(',')[1]}''')
+  with tempfile.NamedTemporaryFile(suffix='.png') as fixture:
+   fixture.write(base64.b64decode(data));fixture.flush()
+   p.locator('#texturePNG').set_input_files(fixture.name)
+   p.wait_for_function("document.querySelector('#textureStatus').textContent.includes('PNG-Textur geladen')")
+  assert p.locator('#textureDraw').evaluate("c=>c.getContext('2d').getImageData(12,12,1,1).data[0]")==255
+  p.locator('#textureColor').fill('#00ff00')
+  p.locator('#textureDraw').click(position={'x':5,'y':5})
+  assert p.locator('#textureDraw').evaluate("c=>Array.from(c.getContext('2d').getImageData(0,0,32,32).data).some((v,i,a)=>i%4===0&&v===0&&a[i+1]===255&&a[i+2]===0&&a[i+3]===255)")
+  assert not requests,requests
+  assert not errors,errors
+  p.screenshot(path=f'dist/player-{size[0]}.png',full_page=True)
+  print('PASS',size,'boot / movement / pause / scale / touch / reset / offline / texture matching / drawing / PNG / export-import / same-ROM restart')
   context.close()
  browser.close()

@@ -7,7 +7,7 @@ s=(d/'index.html').read_text()
 assert '@@LICENSE@@' in s
 s=s.replace('@@LICENSE@@',html.escape((d/'LICENSE.txt').read_text()))
 (d/'index.html').write_text(s)
-for filename in ('snes.js','demo.js'):
+for filename in ('snes.js','demo.js','textures.js','texture-ui.js'):
     tag=f'<script src="{filename}"></script>'
     assert tag in s
     script=(d/filename).read_text().replace('</script','<\\/script')

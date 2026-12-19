@@ -7,7 +7,7 @@ on:
       - '.github/workflows/browser.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   browser:
     runs-on: ubuntu-latest
@@ -39,9 +39,10 @@ jobs:
           em++ browser/bridge.cpp /tmp/libsnes9x.a /tmp/libretro-common.a -I"$(dirname "$HEADER")" -O2 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createSNES -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -o dist/snes.js
       - name: Bundle and test
         run: |
-          cp browser/index.html browser/demo.js dist/
+          cp browser/index.html browser/demo.js browser/textures.js browser/texture-ui.js dist/
           cp snes9x/LICENSE dist/LICENSE.txt
           node browser/smoke.cjs dist
+          node browser/texture_test.cjs
           python3 browser/package.py dist
       - uses: actions/upload-artifact@v4
         with:
@@ -58,3 +59,15 @@ jobs:
           name: browser-test-preview
           path: dist/player-*.png
           if-no-files-found: ignore
+
+      - name: Publish verified standalone HTML
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="offline-player-${GITHUB_RUN_NUMBER}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/SNES-Offline-Player.html --clobber
+          else
+            gh release create "$TAG" dist/SNES-Offline-Player.html --target "$GITHUB_SHA" --title "SNES Offline Player · Build ${GITHUB_RUN_NUMBER}" --notes "Verified offline SNES player, original homebrew test and generic texture workshop. Non-commercial use; no commercial ROMs or game artwork included." --latest=false
+          fi
