@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 jobs:
   browser:
     runs-on: ubuntu-latest
@@ -19,13 +20,43 @@ jobs:
           repository: libretro/snes9x
           ref: af870e0e46e02c64818d02db221040cc06d4aafc
           path: snes9x
+      # The previous run passed all native tests. For this single UI-only
+      # correction, reuse its byte-verified native core; all tests still run.
+      # Every other commit (or failed verification) recompiles.
+      - name: Retrieve previously verified native core
+        if: github.event_name == 'push' && github.event.before == '4174b937671ac6a01a2fb514dfe2486b9c424ac5'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: browser-module
+          run-id: 50472197768
+          github-token: ${{ github.token }}
+          path: .verified-core
+      - name: Verify native core and unchanged source
+        id: core_cache
+        run: |
+          if printf '%s\n' \
+            '6d6f12ef7b9c26a5dea5bb007392a63a850453e6daa827463969189e1879ad83  browser/bridge.cpp' \
+            '7755cd1661ccc599b0de6ad237201c045ed5103a8f2ab0c42eab168a5089aef2  browser/patch_core.py' \
+            'ab02d96cd68c9b41c4a8226d90dba3e8851534e74f815dbd31d37555f6fbaaa6  .verified-core/snes.js' \
+            '25e9b483c6c7e5168f2f70058c8031ca2a172d46e1b0bd8c7c19fb76219d1812  .verified-core/snes.wasm' | sha256sum -c -; then
+            mkdir -p dist
+            cp .verified-core/snes.js .verified-core/snes.wasm dist/
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          fi
       - uses: mymindstorm/setup-emsdk@v14
+        if: steps.core_cache.outputs.ready != 'true'
         with:
           version: '3.1.64'
       - name: Apply pinned native provenance hooks
+        if: steps.core_cache.outputs.ready != 'true'
         run: python3 browser/patch_core.py snes9x
       - run: make -C snes9x/libretro platform=emscripten CC=emcc CXX=em++ AR=emar HAVE_STATIC_LINKING=1 -j2
+        if: steps.core_cache.outputs.ready != 'true'
       - name: Link browser module
+        if: steps.core_cache.outputs.ready != 'true'
         run: |
           mkdir -p dist
           HEADER=$(find snes9x -name libretro.h -print -quit)

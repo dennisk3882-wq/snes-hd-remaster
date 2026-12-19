@@ -140,7 +140,7 @@ with sync_playwright() as pw:
   p.keyboard.up('x');p.wait_for_timeout(400)
   p.locator('#figureToggle').click()
   assert p.locator('#figureCount').inner_text().startswith('10 Posen')
-  assert p.locator('#figurePreview').evaluate("c=>new Set(new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer)).size")>10
+  p.wait_for_function("()=>{const c=document.querySelector('#figurePreview');return new Set(new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer)).size>10}")
   p.screenshot(path=f'dist/figures-{size[0]}.png',full_page=True)
   with p.expect_download() as dl2:
    p.locator('#figureExport').click()
@@ -152,7 +152,7 @@ with sync_playwright() as pw:
    fixture2.write(base64.b64decode(data2));fixture2.flush()
    p.locator('#figureSheet').set_input_files(fixture2.name)
    p.wait_for_function("document.querySelector('#figureStatus').textContent.includes('2 eigene Bilder')")
-  assert p.locator('#figureCount').inner_text().endswith('1 eigene Bögen')
+  assert p.locator('#figureCount').inner_text().endswith('1 eigener Bogen')
   p.locator('#figureImport').set_input_files(dl2.value.path())
   p.wait_for_function("document.querySelector('#figureStatus').textContent.includes('Figurenprojekt geladen')")
   assert p.locator('#figureCount').inner_text().startswith('10 Posen')

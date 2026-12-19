@@ -69,7 +69,7 @@ const textureUI=(()=>{
   const tags=tagsFor(w,h),hits=T.match(src,w,h,format,rules,tags);
   for(const {x,y,index,layer} of hits){if(!layer){ctx.drawImage(tiles[index],x*4,y*4);continue}
    // Draw only the primary-layer pixels. Other visible planes stay untouched.
-   for(let j=0;j<8;j++)for(let i=0;i<8;i++)if(tags[(y+j)*w+x+i]===layer)ctx.drawImage(tiles[index],i*4,j*4,4,4,(x+i)*4,(y+j)*4,4,4)
+   ctx.save();ctx.beginPath();for(let j=0;j<8;j++){for(let i=0;i<8;){if(tags[(y+j)*w+x+i]!==layer){i++;continue}let end=i+1;while(end<8&&tags[(y+j)*w+x+end]===layer)end++;ctx.rect((x+i)*4,(y+j)*4,(end-i)*4,4);i=end}}ctx.clip();ctx.drawImage(tiles[index],x*4,y*4);ctx.restore()
   }
   if(lastHits!==hits.length){lastHits=hits.length;$('textureHits').textContent=hits.length+' Treffer'}
   position()
