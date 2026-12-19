@@ -12,14 +12,15 @@ jobs:
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: '3.1.64'
-      - run: make -C snes9x/libretro platform=emscripten -j2
+      - run: make -C snes9x/libretro platform=emscripten CC=emcc CXX=em++ AR=emar -j2
       - name: Link browser module
         run: |
           mkdir -p dist
           HEADER=$(find snes9x -name libretro.h -print -quit)
           CORE=$(find snes9x/libretro -name '*libretro*.bc' -print -quit)
           test -n "$CORE"
-          em++ browser/bridge.cpp "$CORE" -I"$(dirname "$HEADER")" -O2 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createSNES -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -o dist/snes.js
+          cp "$CORE" /tmp/libsnes9x.a
+          em++ browser/bridge.cpp /tmp/libsnes9x.a -I"$(dirname "$HEADER")" -O2 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createSNES -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -o dist/snes.js
       - run: cp browser/index.html dist/index.html
       - uses: actions/upload-artifact@v4
         with:
