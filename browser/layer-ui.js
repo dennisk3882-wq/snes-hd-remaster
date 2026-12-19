@@ -34,7 +34,7 @@ const layerUI=(()=>{
   }catch(e){clear();message(e.message,true)}
   finally{busy=false;$('layerRefresh').disabled=false}
  }
- function open(){if(!running||!m._width()){report('Bitte warte auf das erste Spielbild.');return}if(!paused)togglePause();textureUI.hide();panel.hidden=false;toggle.textContent='Ebenenmonitor schließen';updateControls();panel.scrollIntoView({block:'nearest',behavior:'smooth'});capture()}
+ function open(){if(!running||!m._width()){report('Bitte warte auf das erste Spielbild.');return}if(!paused)togglePause();textureUI.hide();figureUI.hide();panel.hidden=false;toggle.textContent='Ebenenmonitor schließen';updateControls();panel.scrollIntoView({block:'nearest',behavior:'smooth'});capture()}
  toggle.onclick=()=>panel.hidden?open():hide();$('layerRefresh').onclick=capture;
  $('layerApply').onclick=()=>{if(!running)return;mask=checks.reduce((a,c)=>a|(c.checked?1<<+c.dataset.layer:0),0);m._set_layers(mask);updateControls();message('Filter gespeichert. Er wird beim Weiterspielen im Livebild aktiv.')};
  normal.onclick=()=>{if(!running)return;mask=31;m._set_layers(31);updateControls();if(!panel.hidden)message('Alle Ebenen werden beim nächsten Bild wieder angezeigt.')};

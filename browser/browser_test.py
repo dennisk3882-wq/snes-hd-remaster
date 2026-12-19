@@ -119,6 +119,50 @@ with sync_playwright() as pw:
   assert not requests,requests
   assert not errors,errors
   print('PASS',size,'native BG1–BG4 / OBJ / backdrop / safe refresh / live isolation / restore all')
+  p.locator('#figureDemoBtn').click()
+  p.wait_for_function("document.querySelector('#status').textContent.includes('Figurentest') && document.querySelector('#status').textContent.includes('Läuft')")
+  p.wait_for_function("!document.querySelector('#figureLive').hidden && document.querySelector('#figureLive').textContent.includes('Idle')",timeout=20000)
+  assert p.locator('#scale').input_value()=='4'
+  p.keyboard.down('ArrowRight')
+  p.wait_for_function("document.querySelector('#figureLive').textContent.includes('Gehen')")
+  p.keyboard.down('a')
+  p.wait_for_function("document.querySelector('#figureLive').textContent.includes('Rennen')")
+  p.keyboard.up('a');p.keyboard.up('ArrowRight')
+  p.wait_for_function("document.querySelector('#figureLive').textContent.includes('Idle')")
+  p.keyboard.down('z')
+  p.wait_for_function("document.querySelector('#figureLive').textContent.includes('Absprung')")
+  p.keyboard.up('z');p.wait_for_timeout(600)
+  p.keyboard.down('ArrowDown')
+  p.wait_for_function("document.querySelector('#figureLive').textContent.includes('Ducken')")
+  p.keyboard.up('ArrowDown')
+  p.keyboard.down('x')
+  p.wait_for_function("document.querySelector('#figureLive').textContent.includes('Angriff')")
+  p.keyboard.up('x');p.wait_for_timeout(400)
+  p.locator('#figureToggle').click()
+  assert p.locator('#figureCount').inner_text().startswith('10 Posen')
+  assert p.locator('#figurePreview').evaluate("c=>new Set(new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer)).size")>10
+  p.screenshot(path=f'dist/figures-{size[0]}.png',full_page=True)
+  with p.expect_download() as dl2:
+   p.locator('#figureExport').click()
+  pack2=json.loads(Path(dl2.value.path()).read_text())
+  assert len(pack2['map'])==10 and pack2['slot']==0
+  # Original PNG sprite-sheet fixture: two frames at 128×128.
+  data2=p.evaluate("""()=>{let c=document.createElement('canvas');c.width=256;c.height=128;let x=c.getContext('2d');x.fillStyle='#ff3399';x.fillRect(22,16,80,96);x.fillStyle='#33ee99';x.fillRect(128+22,16,80,96);return c.toDataURL('image/png').split(',')[1]}""")
+  with tempfile.NamedTemporaryFile(suffix='.png') as fixture2:
+   fixture2.write(base64.b64decode(data2));fixture2.flush()
+   p.locator('#figureSheet').set_input_files(fixture2.name)
+   p.wait_for_function("document.querySelector('#figureStatus').textContent.includes('2 eigene Bilder')")
+  assert p.locator('#figureCount').inner_text().endswith('1 eigene Bögen')
+  p.locator('#figureImport').set_input_files(dl2.value.path())
+  p.wait_for_function("document.querySelector('#figureStatus').textContent.includes('Figurenprojekt geladen')")
+  assert p.locator('#figureCount').inner_text().startswith('10 Posen')
+  p.locator('#figureToggle').click();p.locator('#pause').click()
+  p.locator('#scale').select_option('1');p.wait_for_timeout(350)
+  assert p.locator('#figureLive').is_hidden()
+  assert not requests,requests
+  assert not errors,errors
+  print('PASS',size,'native figure idle / walk / run / jump / crouch / attack, 10 pose bindings, PNG animation sheet, export-import and original-mode fallback')
+
 
   context.close()
  browser.close()

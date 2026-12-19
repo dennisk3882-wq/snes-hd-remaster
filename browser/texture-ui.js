@@ -16,7 +16,7 @@ const textureUI=(()=>{
   rules.forEach((r,i)=>{
    const row=document.createElement('div');row.className='textureRow';
    const thumb=tiles[i];thumb.className='textureThumb';thumb.setAttribute('aria-hidden','true');
-   const name=document.createElement('span');name.textContent=r.name;
+   const name=document.createElement('span');name.textContent=r.name+' · '+(['Gesamtbild','BG 1','BG 2','BG 3','BG 4','OBJ'][r.sig.layer||0]);
    const remove=document.createElement('button');remove.type='button';remove.textContent='Entfernen';remove.setAttribute('aria-label','Entfernen: '+r.name);remove.onclick=()=>{rules.splice(i,1);persist();if(running)paint();message('Textur entfernt.')};
    row.append(thumb,name,remove);ul.append(row)
   });
@@ -27,9 +27,10 @@ const textureUI=(()=>{
  function beforeStart(){$('textureToggle').disabled=true;hide()}
  async function openRom(bytes){const id=await T.identify(bytes);if(id===romId)return;romId=id;rules=[];storageOK=true;try{const saved=localStorage.getItem(storageKey());if(saved)rules=T.validate(JSON.parse(saved),id)}catch{storageOK=false}makeTiles();clearDraft()}
  function afterStart(){$('textureToggle').disabled=false;if(rules.length){scale=4;$('scale').value='4'}lastHits=-1}
- function open(){if(!running)return;if(!paused)togglePause();layerUI.hide();panel.hidden=false;$('textureToggle').textContent='Werkstatt schließen';message('Tippe im pausierten Bild links oben auf ein 8 × 8-Motiv.');panel.scrollIntoView({block:'nearest',behavior:'smooth'})}
+ function open(){if(!running)return;if(!paused)togglePause();layerUI.hide();figureUI.hide();panel.hidden=false;$('textureToggle').textContent='Werkstatt schließen';message('Tippe im pausierten Bild links oben auf ein 8 × 8-Motiv.');panel.scrollIntoView({block:'nearest',behavior:'smooth'})}
  $('textureToggle').onclick=()=>panel.hidden?open():hide();
- function frame(){if(!m||!m._width()||!m._height())return null;const w=m._width(),h=m._height(),p=m._framebuffer()>>>1;return {w,h,src:m.HEAPU16.subarray(p,p+w*h),format:m._pixel_format()}}
+ function tagsFor(w,h){return w===256&&m?._provenance_layers?m.HEAPU8.subarray(m._provenance_layers(),m._provenance_layers()+w*h):null}
+ function frame(){if(!m||!m._width()||!m._height())return null;const w=m._width(),h=m._height(),p=m._framebuffer()>>>1;return {w,h,src:m.HEAPU16.subarray(p,p+w*h),format:m._pixel_format(),tags:tagsFor(w,h)}}
  function rgba(v,format){const green=format===2?63:31;return [((v>>(format===2?11:10))&31)*255/31,((v>>5)&green)*255/green,(v&31)*255/31,255]}
  function canvasArea(){const r=canvas.getBoundingClientRect(),ratio=Math.min(r.width/canvas.width,r.height/canvas.height),width=canvas.width*ratio,height=canvas.height*ratio;return {left:r.left+(r.width-width)/2,top:r.top+(r.height-height)/2,width,height}}
  function position(){if(panel.hidden||!paused||!selected){marker.hidden=true;return}const f=frame();if(!f)return;const r=canvasArea(),stage=canvas.parentElement.getBoundingClientRect();marker.style.left=(r.left-stage.left+selected.x/f.w*r.width)+'px';marker.style.top=(r.top-stage.top+selected.y/f.h*r.height)+'px';marker.style.width=(8/f.w*r.width)+'px';marker.style.height=(8/f.h*r.height)+'px';marker.hidden=false}
@@ -37,13 +38,16 @@ const textureUI=(()=>{
  function choose(x,y,keepDraft=false){
   if(panel.hidden||!paused)return;const f=frame();if(!f||f.w<8||f.h<8)return;
   x=Math.max(0,Math.min(f.w-8,Math.round(x)));y=Math.max(0,Math.min(f.h-8,Math.round(y)));
-  selected={x,y};const sig=T.fingerprint(f.src,f.w,f.h,x,y,f.format);signature=sig;
-  let im=pctx.createImageData(8,8);for(let j=0;j<8;j++)for(let i=0;i<8;i++)im.data.set(rgba(f.src[(y+j)*f.w+x+i],f.format),(j*8+i)*4);pctx.putImageData(im,0,0);position();
+  selected={x,y};let layer=+$('textureScope').value;
+  if(layer===-1){const counts=[0,0,0,0,0,0];if(f.tags)for(let j=0;j<8;j++)for(let i=0;i<8;i++){const t=f.tags[(y+j)*f.w+x+i];if(t>0&&t<=5)counts[t]++}layer=counts.indexOf(Math.max(...counts));}
+  const sig=layer?T.scopedFingerprint(f.src,f.tags,f.w,f.h,x,y,f.format,layer):T.fingerprint(f.src,f.w,f.h,x,y,f.format);signature=sig;
+  let im=pctx.createImageData(8,8);for(let j=0;j<8;j++)for(let i=0;i<8;i++){const k=(y+j)*f.w+x+i;if(!layer||f.tags?.[k]===layer)im.data.set(rgba(f.src[k],f.format),(j*8+i)*4)}pctx.putImageData(im,0,0);position();
   $('textureApply').disabled=!signature;for(const b of document.querySelectorAll('[data-nudge]'))b.disabled=false;const old=signature&&rules.find(r=>T.key(r.sig)===T.key(signature));
   if(!keepDraft){dctx.clearRect(0,0,32,32);$('textureName').value=old?.name||'Motiv '+(rules.length+1);if(old)dctx.putImageData(new ImageData(T.decode(old.pixels),32,32),0,0)}
-  message(signature?'Motiv '+x+', '+y+' · '+(old?'vorhandene Textur bearbeiten':'eigene Textur zeichnen oder laden'):'Einfarbiges Motiv: bitte einen anderen Bereich wählen.',!signature)
+  message(signature?'Motiv '+x+', '+y+' · '+(['Gesamtbild','BG 1','BG 2','BG 3','BG 4','OBJ'][layer])+' · '+(old?'vorhandene Textur bearbeiten':'eigene Textur zeichnen oder laden'):'Einfarbiges Motiv: bitte einen anderen Bereich wählen.',!signature)
  }
  canvas.addEventListener('pointerdown',e=>{if(panel.hidden||!paused)return;const f=frame(),r=canvasArea();if(!f||e.clientX<r.left||e.clientX>=r.left+r.width||e.clientY<r.top||e.clientY>=r.top+r.height)return;e.preventDefault();choose(Math.floor((e.clientX-r.left)*f.w/r.width),Math.floor((e.clientY-r.top)*f.h/r.height))});
+ $('textureScope').onchange=()=>{if(selected)choose(selected.x,selected.y,true)};
  for(const b of document.querySelectorAll('[data-nudge]'))b.onclick=()=>{if(!selected)return;const [dx,dy]=b.dataset.nudge.split(',').map(Number);choose(selected.x+dx,selected.y+dy,true)};
  function point(e){const r=drawing.getBoundingClientRect();return [Math.max(0,Math.min(31,Math.floor((e.clientX-r.left)/r.width*32))),Math.max(0,Math.min(31,Math.floor((e.clientY-r.top)/r.height*32)))]}
  function dab(x,y){const n=+$('textureBrush').value;const left=x-Math.floor(n/2),top=y-Math.floor(n/2);if($('textureEraser').checked)dctx.clearRect(left,top,n,n);else{dctx.fillStyle=$('textureColor').value;dctx.fillRect(left,top,n,n)}}
@@ -62,7 +66,11 @@ const textureUI=(()=>{
   const data=nativeImage.data,shift=format===2?11:10,green=format===2?63:31;
   for(let i=0;i<src.length;i++){const v=src[i],j=i*4;data[j]=((v>>shift)&31)*255/31;data[j+1]=((v>>5)&green)*255/green;data[j+2]=(v&31)*255/31;data[j+3]=255}
   rawCtx.putImageData(nativeImage,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(raw,0,0,w*4,h*4);
-  const hits=T.match(src,w,h,format,rules);for(const {x,y,index} of hits)ctx.drawImage(tiles[index],x*4,y*4);
+  const tags=tagsFor(w,h),hits=T.match(src,w,h,format,rules,tags);
+  for(const {x,y,index,layer} of hits){if(!layer){ctx.drawImage(tiles[index],x*4,y*4);continue}
+   // Draw only the primary-layer pixels. Other visible planes stay untouched.
+   for(let j=0;j<8;j++)for(let i=0;i<8;i++)if(tags[(y+j)*w+x+i]===layer)ctx.drawImage(tiles[index],i*4,j*4,4,4,(x+i)*4,(y+j)*4,4,4)
+  }
   if(lastHits!==hits.length){lastHits=hits.length;$('textureHits').textContent=hits.length+' Treffer'}
   position()
  }

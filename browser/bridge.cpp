@@ -17,6 +17,42 @@ static int layerFormat[7],captureSlot=-1;
 static unsigned activeMask=31;
 static bool layerDirty=false;
 static void changeMask(unsigned mask){mask &= 31;if(mask!=activeMask){activeMask=mask;layerDirty=true;}}
+// Surface provenance for ordinary 256px progressive main-screen rendering.
+static uint8_t layerMap[256*512], depthMap[256*512];
+static int32_t objects[128][10]; // visible,x,y,w,h,tile,palette,priority,flags,suppressed
+static uint8_t allowedFigureTiles[512];
+static int figureSlot=-1;
+static bool figureEnabled=false;
+static unsigned primaryLayer(unsigned z,unsigned mode,unsigned bg3Priority){
+ if(z==0||z==1)return 0;
+ if(z==36||z==40||z==44||z==48)return 5;
+ if(mode==0){
+  if(z==47||z==43)return 1;if(z==46||z==42)return 2;
+  if(z==39||z==35)return 3;if(z==38||z==34)return 4;
+ }else if(mode==1){
+  if(z==47||z==43)return 1;if(z==46||z==42)return 2;
+  if(z==35||z==(bg3Priority?49u:39u))return 3;
+ }else if(mode>=2&&mode<=4){
+  if(z==47||z==39)return 1;if(z==43||z==35)return 2;
+ }
+ return 255;
+}
+extern "C" void browser_begin_frame(){
+ if(captureSlot>=0)return;
+ memset(layerMap,255,sizeof(layerMap));memset(depthMap,255,sizeof(depthMap));memset(objects,0,sizeof(objects));
+}
+extern "C" void browser_record_depth(const uint8_t* depth,unsigned pitch,unsigned start,unsigned end,unsigned width,unsigned mode,unsigned priority,unsigned progressive){
+ if(captureSlot>=0||!depth||width!=256||!progressive||mode>4||pitch<256||end>=512||start>end)return;
+ for(unsigned y=start;y<=end;y++)for(unsigned x=0;x<256;x++){unsigned i=y*256+x,z=depth[y*pitch+x];depthMap[i]=(uint8_t)z;layerMap[i]=(uint8_t)primaryLayer(z,mode,priority);}
+}
+extern "C" bool browser_record_obj(unsigned slot,int x,int y,unsigned width,unsigned height,unsigned tile,unsigned palette,unsigned priority,unsigned flags,unsigned supported){
+ if(captureSlot>=0||slot>=128||!width||!height||tile>=512)return false;
+ y&=255;if(y>=256-(int)height)y-=256;
+ bool suppress=figureEnabled&&supported&&figureSlot==(int)slot&&allowedFigureTiles[tile]&&x>-((int)width)&&x<256&&y>-((int)height)&&y<256;
+ int32_t* o=objects[slot];o[0]=1;o[1]=x;o[2]=y;o[3]=width;o[4]=height;o[5]=tile;o[6]=palette;o[7]=priority;o[8]=flags;o[9]=suppress;
+ return suppress;
+}
+
 static retro_system_av_info av{};
 static bool env(unsigned cmd,void* data){
  if(!data)return false;
@@ -50,7 +86,7 @@ static int16_t input(unsigned p,unsigned d,unsigned i,unsigned id){return p==0&&
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int boot(const void* rom,size_t size){
  if(loaded){retro_unload_game();retro_deinit();loaded=false;}
- w=h=nAudio=buttons=0;activeMask=31;layerDirty=false;captureSlot=-1;memset(layerW,0,sizeof(layerW));memset(layerH,0,sizeof(layerH));
+ w=h=nAudio=buttons=0;figureEnabled=false;figureSlot=-1;memset(allowedFigureTiles,0,sizeof(allowedFigureTiles));browser_begin_frame();activeMask=31;layerDirty=false;captureSlot=-1;memset(layerW,0,sizeof(layerW));memset(layerH,0,sizeof(layerH));
  if(!rom||size<1024)return 0;
  retro_set_environment(env);retro_set_video_refresh(video);retro_set_audio_sample(audio);retro_set_audio_sample_batch(batch);retro_set_input_poll(poll);retro_set_input_state(input);retro_init();
  retro_game_info info={};info.data=rom;info.size=size;info.path="game.sfc";
@@ -58,6 +94,13 @@ EMSCRIPTEN_KEEPALIVE int boot(const void* rom,size_t size){
  loaded=true;retro_set_controller_port_device(0,RETRO_DEVICE_JOYPAD);retro_get_system_av_info(&av);return 1;
 }
 EMSCRIPTEN_KEEPALIVE void frame(unsigned keys){if(loaded){buttons=keys;nAudio=0;retro_run();}}
+EMSCRIPTEN_KEEPALIVE uintptr_t provenance_layers(){return (uintptr_t)layerMap;}
+EMSCRIPTEN_KEEPALIVE uintptr_t provenance_depth(){return (uintptr_t)depthMap;}
+EMSCRIPTEN_KEEPALIVE uintptr_t provenance_objects(){return (uintptr_t)objects;}
+EMSCRIPTEN_KEEPALIVE void figure_clear(){figureSlot=-1;figureEnabled=false;memset(allowedFigureTiles,0,sizeof(allowedFigureTiles));}
+EMSCRIPTEN_KEEPALIVE void figure_slot(int slot){figureSlot=slot>=0&&slot<128?slot:-1;}
+EMSCRIPTEN_KEEPALIVE void figure_allow(unsigned tile){if(tile<512)allowedFigureTiles[tile]=1;}
+EMSCRIPTEN_KEEPALIVE void figure_enable(int enabled){figureEnabled=enabled!=0;}
 EMSCRIPTEN_KEEPALIVE void set_layers(unsigned mask){changeMask(mask);}
 EMSCRIPTEN_KEEPALIVE unsigned get_layers(){return activeMask;}
 EMSCRIPTEN_KEEPALIVE int capture_layers(){
