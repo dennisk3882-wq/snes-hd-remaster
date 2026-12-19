@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#include <stdlib.h>
 #include <emscripten.h>
 #include "libretro.h"
 static uint16_t pixels[512*512];
@@ -8,27 +9,48 @@ static int16_t samples[32768];
 static unsigned w,h,buttons,nAudio;
 static int format=RETRO_PIXEL_FORMAT_0RGB1555;
 static bool loaded=false;
+// Slots: all layers, backdrop only, BG1..BG4, OBJ. Each is a native
+// render of the same serialized state, not image segmentation.
+static uint16_t layerPixels[7][512*512];
+static unsigned layerW[7],layerH[7];
+static int layerFormat[7],captureSlot=-1;
+static unsigned activeMask=31;
+static bool layerDirty=false;
+static void changeMask(unsigned mask){mask &= 31;if(mask!=activeMask){activeMask=mask;layerDirty=true;}}
 static retro_system_av_info av{};
 static bool env(unsigned cmd,void* data){
  if(!data)return false;
  if(cmd==RETRO_ENVIRONMENT_SET_PIXEL_FORMAT){format=*(int*)data;return format==RETRO_PIXEL_FORMAT_RGB565||format==RETRO_PIXEL_FORMAT_0RGB1555;}
+ if(cmd==RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE){*(bool*)data=layerDirty;layerDirty=false;return true;}
+ if(cmd==RETRO_ENVIRONMENT_GET_VARIABLE){
+  retro_variable* v=(retro_variable*)data;
+  if(v->key&&!strncmp(v->key,"snes9x_layer_",13)&&v->key[13]>='1'&&v->key[13]<='5'&&v->key[14]==0){
+   v->value=(activeMask&(1u<<(v->key[13]-'1')))?"enabled":"disabled";return true;
+  }
+  return false;
+ }
  if(cmd==RETRO_ENVIRONMENT_GET_CAN_DUPE){*(bool*)data=true;return true;}
  if(cmd==RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY||cmd==RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY){*(const char**)data="/";return true;}
  return false;
 }
 static void video(const void* data,unsigned width,unsigned height,size_t pitch){
  if(!data||width>512||height>512||pitch<width*2)return;
+ if(captureSlot>=0){
+  unsigned i=(unsigned)captureSlot;layerW[i]=width;layerH[i]=height;layerFormat[i]=format;
+  for(unsigned y=0;y<height;y++)memcpy(layerPixels[i]+y*width,(const char*)data+y*pitch,width*2);
+  return;
+ }
  w=width;h=height;
  for(unsigned y=0;y<h;y++)memcpy(pixels+y*w,(const char*)data+y*pitch,w*2);
 }
-static void audio(int16_t l,int16_t r){if(nAudio<16384){samples[nAudio*2]=l;samples[nAudio*2+1]=r;++nAudio;}}
-static size_t batch(const int16_t* p,size_t n){if(p){size_t copy=n<16384-nAudio?n:16384-nAudio;memcpy(samples+nAudio*2,p,copy*4);nAudio+=copy;}return n;}
+static void audio(int16_t l,int16_t r){if(captureSlot>=0)return;if(nAudio<16384){samples[nAudio*2]=l;samples[nAudio*2+1]=r;++nAudio;}}
+static size_t batch(const int16_t* p,size_t n){if(captureSlot>=0)return n;if(p){size_t copy=n<16384-nAudio?n:16384-nAudio;memcpy(samples+nAudio*2,p,copy*4);nAudio+=copy;}return n;}
 static void poll(){}
 static int16_t input(unsigned p,unsigned d,unsigned i,unsigned id){return p==0&&d==RETRO_DEVICE_JOYPAD&&id<16?((buttons>>id)&1):0;}
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int boot(const void* rom,size_t size){
  if(loaded){retro_unload_game();retro_deinit();loaded=false;}
- w=h=nAudio=buttons=0;
+ w=h=nAudio=buttons=0;activeMask=31;layerDirty=false;captureSlot=-1;memset(layerW,0,sizeof(layerW));memset(layerH,0,sizeof(layerH));
  if(!rom||size<1024)return 0;
  retro_set_environment(env);retro_set_video_refresh(video);retro_set_audio_sample(audio);retro_set_audio_sample_batch(batch);retro_set_input_poll(poll);retro_set_input_state(input);retro_init();
  retro_game_info info={};info.data=rom;info.size=size;info.path="game.sfc";
@@ -36,6 +58,36 @@ EMSCRIPTEN_KEEPALIVE int boot(const void* rom,size_t size){
  loaded=true;retro_set_controller_port_device(0,RETRO_DEVICE_JOYPAD);retro_get_system_av_info(&av);return 1;
 }
 EMSCRIPTEN_KEEPALIVE void frame(unsigned keys){if(loaded){buttons=keys;nAudio=0;retro_run();}}
+EMSCRIPTEN_KEEPALIVE void set_layers(unsigned mask){changeMask(mask);}
+EMSCRIPTEN_KEEPALIVE unsigned get_layers(){return activeMask;}
+EMSCRIPTEN_KEEPALIVE int capture_layers(){
+ if(!loaded||!w||!h||captureSlot>=0)return -1;
+ const size_t size=retro_serialize_size();if(!size||size>32*1024*1024)return -1;
+ void* state=malloc(size);if(!state)return -1;
+ if(!retro_serialize(state,size)){free(state);return -1;}
+ const unsigned previousMask=activeMask,previousButtons=buttons;
+ const unsigned masks[7]={31,0,1,2,4,8,16};
+ bool success=true;buttons=0;
+ memset(layerW,0,sizeof(layerW));memset(layerH,0,sizeof(layerH));
+ for(unsigned i=0;i<7;i++){
+  // Restore identical emulated state before each render. Only the PPU
+  // layer filter changes. Keep the live video/audio buffer untouched.
+  if(!retro_unserialize(state,size)){success=false;break;}
+  changeMask(masks[i]);layerDirty=true;captureSlot=(int)i;
+  retro_run();captureSlot=-1;
+  if(!layerW[i]||!layerH[i]){success=false;break;}
+ }
+ captureSlot=-1;
+ const bool restored=retro_unserialize(state,size);free(state);
+ buttons=previousButtons;changeMask(previousMask);layerDirty=true;
+ if(!restored){memset(layerW,0,sizeof(layerW));memset(layerH,0,sizeof(layerH));return -2;}
+ if(!success){memset(layerW,0,sizeof(layerW));memset(layerH,0,sizeof(layerH));return -1;}
+ return 7;
+}
+EMSCRIPTEN_KEEPALIVE uintptr_t layer_buffer(unsigned index){return index<7?(uintptr_t)layerPixels[index]:0;}
+EMSCRIPTEN_KEEPALIVE unsigned layer_width(unsigned index){return index<7?layerW[index]:0;}
+EMSCRIPTEN_KEEPALIVE unsigned layer_height(unsigned index){return index<7?layerH[index]:0;}
+EMSCRIPTEN_KEEPALIVE int layer_format(unsigned index){return index<7?layerFormat[index]:-1;}
 EMSCRIPTEN_KEEPALIVE void shutdown(){if(loaded){retro_unload_game();retro_deinit();loaded=false;}}
 EMSCRIPTEN_KEEPALIVE uintptr_t framebuffer(){return (uintptr_t)pixels;}
 EMSCRIPTEN_KEEPALIVE unsigned width(){return w;}

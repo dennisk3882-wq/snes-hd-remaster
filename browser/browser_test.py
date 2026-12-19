@@ -90,5 +90,35 @@ with sync_playwright() as pw:
   assert not errors,errors
   p.screenshot(path=f'dist/player-{size[0]}.png',full_page=True)
   print('PASS',size,'boot / movement / pause / scale / touch / reset / offline / texture matching / drawing / PNG / export-import / same-ROM restart')
+  p.locator('#layerDemo').click()
+  p.wait_for_function("document.querySelector('#status').textContent.includes('Ebenentest') && document.querySelector('#status').textContent.includes('Läuft')")
+  p.wait_for_timeout(2400)
+  p.locator('#scale').select_option('1')
+  assert shot(p)[1]>5
+  p.locator('#layerToggle').click()
+  p.wait_for_function("document.querySelector('#layerStatus').textContent.startsWith('7 Ansichten')")
+  assert p.locator('[data-layer-view]').count()==7
+  def digest(loc):
+   return loc.evaluate("c=>{const a=new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer);let h=2166136261;for(const x of a)h=Math.imul(h^x,16777619);return [h,new Set(a).size]}")
+  all_view=digest(p.locator('[data-layer-view="0"]'))
+  assert digest(p.locator('[data-layer-view="1"]'))[1]==1
+  native_layers=[digest(p.locator(f'[data-layer-view="{i}"]')) for i in range(2,7)]
+  assert all(x[1]>1 for x in native_layers),native_layers
+  assert len(set(x[0] for x in native_layers))==5
+  before=shot(p)
+  p.locator('#layerRefresh').click()
+  p.wait_for_function("document.querySelector('#layerStatus').textContent.startsWith('7 Ansichten')")
+  assert shot(p)==before
+  p.screenshot(path=f'dist/layers-{size[0]}.png',full_page=True)
+  p.get_by_role('button',name='Nur BG 1 auswählen',exact=True).click()
+  p.locator('#layerApply').click()
+  p.locator('#pause').click();p.wait_for_timeout(350)
+  assert shot(p)==native_layers[0],(shot(p),native_layers[0])
+  p.locator('#layerNormal').click();p.wait_for_timeout(350)
+  assert shot(p)==all_view,(shot(p),all_view)
+  assert not requests,requests
+  assert not errors,errors
+  print('PASS',size,'native BG1–BG4 / OBJ / backdrop / safe refresh / live isolation / restore all')
+
   context.close()
  browser.close()

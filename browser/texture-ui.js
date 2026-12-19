@@ -27,7 +27,7 @@ const textureUI=(()=>{
  function beforeStart(){$('textureToggle').disabled=true;hide()}
  async function openRom(bytes){const id=await T.identify(bytes);if(id===romId)return;romId=id;rules=[];storageOK=true;try{const saved=localStorage.getItem(storageKey());if(saved)rules=T.validate(JSON.parse(saved),id)}catch{storageOK=false}makeTiles();clearDraft()}
  function afterStart(){$('textureToggle').disabled=false;if(rules.length){scale=4;$('scale').value='4'}lastHits=-1}
- function open(){if(!running)return;if(!paused)togglePause();panel.hidden=false;$('textureToggle').textContent='Werkstatt schließen';message('Tippe im pausierten Bild links oben auf ein 8 × 8-Motiv.');panel.scrollIntoView({block:'nearest',behavior:'smooth'})}
+ function open(){if(!running)return;if(!paused)togglePause();layerUI.hide();panel.hidden=false;$('textureToggle').textContent='Werkstatt schließen';message('Tippe im pausierten Bild links oben auf ein 8 × 8-Motiv.');panel.scrollIntoView({block:'nearest',behavior:'smooth'})}
  $('textureToggle').onclick=()=>panel.hidden?open():hide();
  function frame(){if(!m||!m._width()||!m._height())return null;const w=m._width(),h=m._height(),p=m._framebuffer()>>>1;return {w,h,src:m.HEAPU16.subarray(p,p+w*h),format:m._pixel_format()}}
  function rgba(v,format){const green=format===2?63:31;return [((v>>(format===2?11:10))&31)*255/31,((v>>5)&green)*255/green,(v&31)*255/31,255]}
