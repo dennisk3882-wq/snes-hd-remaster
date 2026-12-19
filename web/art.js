@@ -141,6 +141,7 @@ function riderArt(g,p,w,h,mem,depth,stride,cx,cy,ram){
         g.save()
         g.translate((x+.5)*4,y*4)
         g.scale(d*4,4)
+        saddle(g,p,i,w,d,x,y,h,fire)
         blob(g,2,7,4.5,5.6,shade(1),shade(.55))
         for(const u of [.1,2.1]){
           blob(g,u,3.8,1.58,3.55,'#fff','#cce3ef')
@@ -320,6 +321,10 @@ function enemyDetails(g,p,w,h,core,depth,stride){
   for(let y=37;y<h-6;y++){
     for(let x=6;x<w-6;x++){
       const i=y*w+x
+      if(p[i]===snow && x+11<w && y+10<h && p[i-2]===0xff0059ff &&
+         p[i-1]===0xff0000b5 && p[i+4*w+3]===0xff0000b5 &&
+         p[i+8*w+3]===0xff00a6ff && p[i+2*w+9]===0xff000000 &&
+         p[i+9*w+3]===0xff000000 && mem[depth+(y+4)*stride+x+3]===mem[depth+y*stride+x])berry(g,x+3,y+4)
       if(p[i]===0xff0000ff && p[i+1]===snow && x>=8 && x<=w-8 && y+8<h &&
           p[i-w]===0xff000000 && p[i-8*w-5]===snow && p[i-8*w+6]===snow &&
           p[i+5*w]===0xff000000 && p[i+6*w-5]===0xff00ff00 && p[i+6*w+6]===0xff00ff00)plant(g,x+1,y+.5)
@@ -347,6 +352,7 @@ function enemyDetails(g,p,w,h,core,depth,stride){
       blob(g,-.15,-3.65,2.34,3.75,'#ffffff','#ffd6ab')
       blob(g,-.85,-3.6,.76,1.89,'#343a60','#160c20')
       blob(g,-1,-4.55,.33,.41,'white','#ffffff')
+      blob(g,-2.16,-.52,1.05,.55,"#ffb451","#ee6b2b")
       blob(g,-1.2,3.5,2.81,1.95,'#fff5b4','#ef8531')
       blob(g,-1.15,1.57,3.91,2.6,'#ffdf45','#ee7704')
       blob(g,-2.6,1,.28,.45,'#8e4112','#622015')
@@ -398,7 +404,11 @@ function turtleBody(g,p,i,w,d,y,h,x){
       if(p[i+dy*w+dx*d]!==0xff0000ff)continue
       count++;sx+=dx;sy+=dy
     }
-    if(count>1)blob(g,sx/count,sy/count,2.95,1.98,'#ff6045','#b00822')
+    if(count>1){
+      blob(g,sx/count,sy/count+1,3.14,1.25,"#fff4c5","#ad6129")
+      blob(g,sx/count,sy/count-.35,3.1,1.98,"#ff6045","#b00822")
+      blob(g,sx/count-.85,sy/count-1,.72,.28,"#fff4db","#ff9f87")
+    }
   }
   blob(g,2.35,9.6,4.2,5.75,'#fff6ac','#e68a17')
   shell(g,(left+right)/2,(top+bottom)/2,5.8)
@@ -451,4 +461,67 @@ function drawSpin(g,front){
   g.strokeStyle='#e81922'
   g.stroke(new Path2D('M-1 2.85 L-.7 1.18 L0 2.18 L.7 1.18 L1 2.85'))
   blob(g,0,4.34,5.45,.91,'#ff5448','#980e21')
+}
+
+// Fit the saddle pose to the visible denim, including the vertical bob.
+function saddle(g,p,i,w,d,x,y,h,fire){
+  if(fire || x<20 || x>=w-20 || y+33>=h)return
+  let n=0,sx=0,sy=0
+  for(let v=8;v<=20;v++)for(let u=-17;u<=-2;u++){
+    const c=p[i+v*w+d*u]
+    if(c!==0xff8c3121 && c!==0xff9c8642 && c!==0xffcedf84)continue
+    n++;sx+=u;sy+=v
+  }
+  if(n<26)return
+  const a=sx/n,b=sy/n
+  if(p[i+7*w+5*d]===0xff00ffff){
+    for(const start of [-16,-8]){
+      let m=0,fx=0,fy=0
+      for(let v=22;v<32;v++)for(let u=start;u<start+8;u++){
+        if(p[i+v*w+d*u]===0xff0028bd){m++;fx+=u;fy+=v}
+      }
+      if(m>=5){
+        blob(g,fx/m,fy/m+1,3.8,2,'#ffb648','#863111')
+        blob(g,fx/m,fy/m-.3,3.65,2.38,'#ff7839','#aa1419')
+      }
+    }
+    blob(g,-7,19,6.6,6.8,'#ffff94','#d39303')
+    blob(g,-5,20,4.7,5.4,'#fffefa','#e5c394')
+    blob(g,-1.7,14,2.35,6.8,'#fff958','#d38b00')
+  }
+  blob(g,a,b-3.8,5.8,5.9,'#ff6957','#9e082b')
+  blob(g,a-1,b,5.75,5.1,'#44caff','#163485')
+  blob(g,a+3,b+1.3,4,3.6,'#49bbfc','#182e81')
+  blob(g,a+4.4,b+4,3.12,1.98,'#ffb252','#652310')
+  blob(g,a-1.6,b-4.1,2.72,3.6,'#ff5344','#af0622')
+  blob(g,a+.3,b-1.85,2.48,2.25,'white','#acc8e2')
+}
+
+function berry(g,x,y){
+  g.save()
+  g.translate(x*4,y*4)
+  g.scale(4,4)
+  blob(g,0,0,7.15,5.95,'#ff6039','#860022')
+  const glaze=g.createRadialGradient(-2,-2,0,0,0,6.6)
+  glaze.addColorStop(0,'#ffb07a')
+  glaze.addColorStop(.42,'#ff3623')
+  glaze.addColorStop(.83,'#c40026')
+  glaze.addColorStop(1,'#ff8431')
+  g.fillStyle=glaze
+  g.beginPath()
+  g.ellipse(0,0,6.8,5.62,0,0,Math.PI*2)
+  g.fill()
+  g.fillStyle='#ffede0'
+  g.beginPath()
+  g.ellipse(-3.55,-2.15,1.53,.68,-.63,0,Math.PI*2)
+  g.fill()
+  g.strokeStyle='#553715'
+  g.lineWidth=.85
+  g.stroke(new Path2D('M0 -3 Q-.4 -6 1 -7.5'))
+  g.fillStyle='#86d726'
+  const leaf=new Path2D('M0 -4 Q1 -8 6 -7 Q4 -3 0 -4')
+  g.lineWidth=.38
+  g.fill(leaf)
+  g.stroke(leaf)
+  g.restore()
 }

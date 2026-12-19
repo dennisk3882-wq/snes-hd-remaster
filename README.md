@@ -94,3 +94,9 @@ an Mütze und Sprite-Tiefe. Die Handschuhposition folgt den sichtbaren Pixeln.
 Auf Yoshi gibt es eigene Kopfpositionen und eine neue Zeichnung für seine
 aufrechte Pose. Bei anderen Posen bleiben Teile der Originalgrafik sichtbar.
 Die Änderungen betreffen nur die Bildausgabe.
+
+## Android 0.5 · Reitpose und Beeren
+
+Bei aufrechter Kopfhaltung des gelben Yoshi folgen Schuhe und Reitpose den
+sichtbaren Farbbereichen. Rote Beeren erhalten eine glänzende Oberfläche.
+Bei laufenden roten Koopas werden Sohle und Glanz pro Fuß positioniert.
