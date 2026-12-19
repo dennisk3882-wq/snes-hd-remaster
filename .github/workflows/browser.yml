@@ -1,13 +1,23 @@
 name: Browser build
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'browser/**'
+      - '.github/workflows/browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           repository: libretro/snes9x
+          ref: af870e0e46e02c64818d02db221040cc06d4aafc
           path: snes9x
       - uses: mymindstorm/setup-emsdk@v14
         with:
@@ -27,8 +37,24 @@ jobs:
           done
           emar rcs /tmp/libretro-common.a /tmp/retro-common/*.o
           em++ browser/bridge.cpp /tmp/libsnes9x.a /tmp/libretro-common.a -I"$(dirname "$HEADER")" -O2 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createSNES -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -o dist/snes.js
-      - run: cp browser/index.html dist/index.html
+      - name: Bundle and test
+        run: |
+          cp browser/index.html browser/demo.js dist/
+          cp snes9x/LICENSE dist/LICENSE.txt
+          node browser/smoke.cjs dist
+          python3 browser/package.py dist
       - uses: actions/upload-artifact@v4
         with:
           name: browser-module
           path: dist/
+      - name: Test HTML in Chromium
+        run: |
+          python3 -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python3 -m playwright install --with-deps chromium; fi
+          python3 browser/browser_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-test-preview
+          path: dist/player-*.png
+          if-no-files-found: ignore
