@@ -7,7 +7,7 @@ s=(d/'index.html').read_text()
 assert '@@LICENSE@@' in s
 s=s.replace('@@LICENSE@@',html.escape((d/'LICENSE.txt').read_text()))
 (d/'index.html').write_text(s)
-for filename in ('snes.js','demo.js','layer-demo.js','figure-demo.js','figure-engine.js','panda-atlas-data.js','panda-art.js','textures.js','texture-ui.js','layer-ui.js','figure-ui.js'):
+for filename in ('snes.js','demo.js','layer-demo.js','figure-demo.js','figure-engine.js','panda-atlas-data.js','panda-art.js','local-rom.js','local-figure.js','textures.js','texture-ui.js','layer-ui.js','figure-ui.js'):
     tag=f'<script src="{filename}"></script>'
     assert tag in s
     script=(d/filename).read_text().replace('</script','<\\/script')

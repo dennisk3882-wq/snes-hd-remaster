@@ -23,6 +23,21 @@ static int32_t objects[128][10]; // visible,x,y,w,h,tile,palette,priority,flags,
 static uint8_t allowedFigureTiles[512];
 static int figureSlot=-1;
 static bool figureEnabled=false;
+// Generic two-part sprite configuration. This records only OAM metadata;
+// no game program, game artwork, or collision logic is copied or changed.
+static int pairA=-1,pairB=-1,pairTileA=-1,pairTileB=-1,pairPal=-1,pairW=0,pairH=0,pairDX=0,pairDY=0;
+static bool pairReady=false;
+extern "C" int browser_pair_slots(){return figureEnabled&&pairA>=0&&pairB>=0?(pairA|(pairB<<8)):-1;}
+extern "C" void browser_pair_prepare(const int32_t* a,const int32_t* b,unsigned supported){
+ pairReady=false;
+ if(captureSlot>=0||!figureEnabled||!supported||!a||!b)return;
+ // x,y,width,height,tile,palette,priority,flags; both halves must agree.
+ if(a[2]!=pairW||a[3]!=pairH||b[2]!=pairW||b[3]!=pairH||
+    a[4]!=pairTileA||b[4]!=pairTileB||a[5]!=pairPal||b[5]!=pairPal||
+    a[6]!=b[6]||a[7]!=b[7]||b[0]-a[0]!=pairDX||((b[1]-a[1])&255)!=(pairDY&255))return;
+ pairReady=true;
+}
+
 static unsigned primaryLayer(unsigned z,unsigned mode,unsigned bg3Priority){
  if(z==0||z==1)return 0;
  if(z==36||z==40||z==44||z==48)return 5;
@@ -39,7 +54,7 @@ static unsigned primaryLayer(unsigned z,unsigned mode,unsigned bg3Priority){
 }
 extern "C" void browser_begin_frame(){
  if(captureSlot>=0)return;
- memset(layerMap,255,sizeof(layerMap));memset(depthMap,255,sizeof(depthMap));memset(objects,0,sizeof(objects));
+ pairReady=false;memset(layerMap,255,sizeof(layerMap));memset(depthMap,255,sizeof(depthMap));memset(objects,0,sizeof(objects));
 }
 extern "C" void browser_record_depth(const uint8_t* depth,unsigned pitch,unsigned start,unsigned end,unsigned width,unsigned mode,unsigned priority,unsigned progressive){
  if(captureSlot>=0||!depth||width!=256||!progressive||mode>4||pitch<256||end>=512||start>end)return;
@@ -48,7 +63,9 @@ extern "C" void browser_record_depth(const uint8_t* depth,unsigned pitch,unsigne
 extern "C" bool browser_record_obj(unsigned slot,int x,int y,unsigned width,unsigned height,unsigned tile,unsigned palette,unsigned priority,unsigned flags,unsigned supported){
  if(captureSlot>=0||slot>=128||!width||!height||tile>=512)return false;
  y&=255;if(y>=256-(int)height)y-=256;
- bool suppress=figureEnabled&&supported&&figureSlot==(int)slot&&allowedFigureTiles[tile]&&x>-((int)width)&&x<256&&y>-((int)height)&&y<256;
+ bool single=figureEnabled&&(supported&1)&&figureSlot==(int)slot&&allowedFigureTiles[tile];
+ bool pair=figureEnabled&&pairReady&&(supported&2)&&((int)slot==pairA||(int)slot==pairB);
+ bool suppress=(single||pair)&&x>-((int)width)&&x<256&&y>-((int)height)&&y<256;
  int32_t* o=objects[slot];o[0]=1;o[1]=x;o[2]=y;o[3]=width;o[4]=height;o[5]=tile;o[6]=palette;o[7]=priority;o[8]=flags;o[9]=suppress;
  return suppress;
 }
@@ -86,7 +103,7 @@ static int16_t input(unsigned p,unsigned d,unsigned i,unsigned id){return p==0&&
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int boot(const void* rom,size_t size){
  if(loaded){retro_unload_game();retro_deinit();loaded=false;}
- w=h=nAudio=buttons=0;figureEnabled=false;figureSlot=-1;memset(allowedFigureTiles,0,sizeof(allowedFigureTiles));browser_begin_frame();activeMask=31;layerDirty=false;captureSlot=-1;memset(layerW,0,sizeof(layerW));memset(layerH,0,sizeof(layerH));
+ w=h=nAudio=buttons=0;figureEnabled=false;figureSlot=-1;pairA=pairB=-1;pairReady=false;memset(allowedFigureTiles,0,sizeof(allowedFigureTiles));browser_begin_frame();activeMask=31;layerDirty=false;captureSlot=-1;memset(layerW,0,sizeof(layerW));memset(layerH,0,sizeof(layerH));
  if(!rom||size<1024)return 0;
  retro_set_environment(env);retro_set_video_refresh(video);retro_set_audio_sample(audio);retro_set_audio_sample_batch(batch);retro_set_input_poll(poll);retro_set_input_state(input);retro_init();
  retro_game_info info={};info.data=rom;info.size=size;info.path="game.sfc";
@@ -97,10 +114,17 @@ EMSCRIPTEN_KEEPALIVE void frame(unsigned keys){if(loaded){buttons=keys;nAudio=0;
 EMSCRIPTEN_KEEPALIVE uintptr_t provenance_layers(){return (uintptr_t)layerMap;}
 EMSCRIPTEN_KEEPALIVE uintptr_t provenance_depth(){return (uintptr_t)depthMap;}
 EMSCRIPTEN_KEEPALIVE uintptr_t provenance_objects(){return (uintptr_t)objects;}
-EMSCRIPTEN_KEEPALIVE void figure_clear(){figureSlot=-1;figureEnabled=false;memset(allowedFigureTiles,0,sizeof(allowedFigureTiles));}
-EMSCRIPTEN_KEEPALIVE void figure_slot(int slot){figureSlot=slot>=0&&slot<128?slot:-1;}
+EMSCRIPTEN_KEEPALIVE void figure_clear(){figureSlot=-1;pairA=pairB=-1;pairReady=false;figureEnabled=false;memset(allowedFigureTiles,0,sizeof(allowedFigureTiles));}
+EMSCRIPTEN_KEEPALIVE void figure_slot(int slot){pairA=pairB=-1;pairReady=false;figureSlot=slot>=0&&slot<128?slot:-1;}
 EMSCRIPTEN_KEEPALIVE void figure_allow(unsigned tile){if(tile<512)allowedFigureTiles[tile]=1;}
 EMSCRIPTEN_KEEPALIVE void figure_enable(int enabled){figureEnabled=enabled!=0;}
+EMSCRIPTEN_KEEPALIVE int figure_pair(int a,int b,int ta,int tb,int pal,int width,int height,int dx,int dy){
+ if(a<0||a>=128||b<0||b>=128||a==b||ta<0||ta>511||tb<0||tb>511||pal<0||pal>7||width<8||width>64||height<8||height>64||dx<-64||dx>64||dy<-64||dy>64)return 0;
+ figureSlot=-1;pairA=a;pairB=b;pairTileA=ta;pairTileB=tb;pairPal=pal;pairW=width;pairH=height;pairDX=dx;pairDY=dy;pairReady=false;return 1;
+}
+EMSCRIPTEN_KEEPALIVE uintptr_t work_ram(){return loaded?(uintptr_t)retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM):0;}
+EMSCRIPTEN_KEEPALIVE unsigned work_ram_size(){return loaded?retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM):0;}
+
 EMSCRIPTEN_KEEPALIVE void set_layers(unsigned mask){changeMask(mask);}
 EMSCRIPTEN_KEEPALIVE unsigned get_layers(){return activeMask;}
 EMSCRIPTEN_KEEPALIVE int capture_layers(){
