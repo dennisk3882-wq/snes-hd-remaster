@@ -1,0 +1,26 @@
+name: Browser build
+on: [push, workflow_dispatch]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: libretro/snes9x
+          path: snes9x
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.64'
+      - run: make -C snes9x/libretro platform=emscripten -j2
+      - name: Link browser module
+        run: |
+          mkdir -p dist
+          HEADER=$(find snes9x -name libretro.h -print -quit)
+          CORE=$(find snes9x/libretro -name '*libretro*.bc' -print -quit)
+          test -n "$CORE"
+          em++ browser/bridge.cpp "$CORE" -I"$(dirname "$HEADER")" -O2 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createSNES -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -o dist/snes.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-module
+          path: dist/
