@@ -166,6 +166,40 @@ with sync_playwright() as pw:
   p.wait_for_function("document.querySelector('#figureStatus').textContent.includes('Figurenprojekt geladen')")
   assert p.locator('#figureCount').inner_text().startswith('10 Posen')
   p.locator('#figureToggle').click();p.locator('#pause').click()
+  # Fullscreen presentation keeps the native canvas/game state intact; camera
+  # draws the HD sprite directly from the atlas at the view resolution.
+  p.locator('#full').click()
+  p.wait_for_function("document.querySelector('#play').classList.contains('immersive') && document.querySelector('#zoomScreen').dataset.tracking==='true'")
+  assert p.locator('#zoomScreen').is_visible() and p.locator('#zoomExit').is_visible()
+  p.locator('#zoomLevel').click()
+  p.wait_for_function("document.querySelector('#zoomScreen').dataset.zoom==='1.000'")
+  crop=[float(v) for v in p.locator('#zoomScreen').get_attribute('data-crop').split(',')]
+  assert crop[2:]==[256.0,224.0],crop
+  for _ in range(6):p.locator('#zoomPlus').click()
+  p.wait_for_function("document.querySelector('#zoomScreen').dataset.zoom==='3.000'")
+  crop=[float(v) for v in p.locator('#zoomScreen').get_attribute('data-crop').split(',')]
+  assert crop[2]<256 and crop[3]<224,crop
+  assert p.locator('#zoomScreen').evaluate("c=>new Set(new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer)).size")>500
+  p.keyboard.down('ArrowLeft');p.wait_for_timeout(450);p.keyboard.up('ArrowLeft')
+  p.wait_for_function("Math.abs(Number(document.querySelector('#zoomScreen').dataset.crop.split(',')[0])-"+str(crop[0])+")>2")
+  p.locator('#zoomPause').click();p.wait_for_function("document.querySelector('#zoomPause').textContent==='Weiter'")
+  frame=p.evaluate('frameCount')
+  p.locator('#zoomMinus').click()
+  p.wait_for_function("document.querySelector('#zoomScreen').dataset.zoom==='2.500'")
+  assert p.evaluate('frameCount')==frame
+  p.locator('#zoomFill').click()
+  box=p.locator('#zoomScreen').bounding_box();stagebox=p.locator('#playStage').bounding_box()
+  assert abs(box['width']-stagebox['width'])<2 and abs(box['height']-stagebox['height'])<2
+  p.locator('#zoomTouch').click();assert p.locator('[data-key="7"]').is_hidden()
+  p.locator('#zoomTouch').click();assert p.locator('[data-key="7"]').is_visible()
+  p.locator('#zoomFollow').click();p.wait_for_function("document.querySelector('#zoomScreen').dataset.tracking==='false'")
+  p.locator('#zoomFollow').click();p.wait_for_function("document.querySelector('#zoomScreen').dataset.tracking==='true'")
+  p.locator('#zoomPause').click()
+  p.screenshot(path=f'dist/zoom-{size[0]}.png')
+  p.locator('#zoomExit').click();p.wait_for_function("!document.querySelector('#play').classList.contains('immersive')")
+  assert p.locator('#screen').is_visible() and p.locator('#zoomScreen').is_hidden()
+  assert 'Läuft' in p.locator('#status').inner_text()
+  print('PASS',size,'immersive full viewport, 1x overview, up to 3x crop, movement tracking, pause zoom, touch visibility and exit')
   p.locator('#scale').select_option('1');p.wait_for_timeout(350)
   assert p.locator('#figureLive').is_hidden()
   assert not requests,requests

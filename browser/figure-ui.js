@@ -33,13 +33,28 @@ const figureUI=(()=>{
  $('figureRemoveSheet').onclick=()=>{const id=$('figureClip').value;delete project.custom[id];delete sheets[id];save();restartPreview();note('Mitgelieferte Panda-Animation wieder aktiv.')};
  $('figureExport').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(project,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='SNES-Figurenprojekt.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);note('Projekt exportiert; keine ROM oder nativen Grafiken enthalten.')};
  $('figureImport').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>8500000)throw Error('Projekt zu groß');const p=E.validate(JSON.parse(await f.text()),project.romId),images=await prepare(p);project=p;sheets=images;save();if(project.enabled){scale=4;$('scale').value='4'}syncNative();refreshObjects();restartPreview();note('Figurenprojekt geladen.')}catch(err){note(err.message,true)}};
+ function cameraInfo(){
+   if(!m?._provenance_objects||!project)return {target:null,overview:false,hud:false};
+   const obs=objects();
+   if(localProfile){
+     const p=localProfile,a=obs.find(v=>v.slot===p.a),b=obs.find(v=>v.slot===p.b);
+     const equal=(v,t)=>v&&v.w===p.w&&v.h===p.h&&v.tile===t&&v.palette===p.palette;
+     let group=obs;
+     if(equal(a,p.tileA)&&equal(b,p.tileB)&&b.x-a.x===p.dx&&((b.y-a.y)&255)===(p.dy&255)&&a.priority===b.priority&&a.flags===b.flags)group=[{...a,suppressed:true},{...b,suppressed:true}];
+     const ptr=m._work_ram?.(),len=m._work_ram_size?.()||0,ram=ptr&&len>=128?m.HEAPU8.subarray(ptr,ptr+len):null;
+     return {target:LocalFigure.geometry(group,p,ram),overview:true,hud:true};
+   }
+   if(project.enabled&&Object.keys(project.map).length){const o=obs.find(v=>v.slot===project.slot&&project.map[v.tile]);return {target:o||null,overview:true,hud:false}}
+   return {target:null,overview:false,hud:false}
+ }
  function composite(w,h,o,id,seconds,builtIn){
   const W=o.w*4,H=o.h*4;
   if(stage.width!==W||stage.height!==H){stage.width=W;stage.height=H}
-  sg.globalCompositeOperation='source-over';sg.clearRect(0,0,W,H);sg.imageSmoothingEnabled=true;if(builtIn){sg.save();sg.translate(o.flags&1?W:0,o.flags&2?H:0);sg.scale(o.flags&1?-1:1,o.flags&2?-1:1);PandaArt.draw(sg,pandaAtlas,id,seconds,W,H);sg.restore()}else drawClip(sg,id,seconds,0,0,W,H,o.flags);
+  const draw=(g,sw,sh)=>{if(builtIn){g.save();g.translate(o.flags&1?sw:0,o.flags&2?sh:0);g.scale(o.flags&1?-1:1,o.flags&2?-1:1);PandaArt.draw(g,pandaAtlas,id,seconds,sw,sh);g.restore()}else drawClip(g,id,seconds,0,0,sw,sh,o.flags)};
+  sg.globalCompositeOperation='source-over';sg.clearRect(0,0,W,H);sg.imageSmoothingEnabled=true;draw(sg,W,H);
   const tags=m.HEAPU8.subarray(m._provenance_layers(),m._provenance_layers()+w*h),depth=m.HEAPU8.subarray(m._provenance_depth(),m._provenance_depth()+w*h),alpha=E.visibleMask(tags,depth,o.x,o.y,o.w,o.h,o.priority,w,h);
   if(maskCanvas.width!==o.w||maskCanvas.height!==o.h){maskCanvas.width=o.w;maskCanvas.height=o.h}
-  mg.putImageData(new ImageData(alpha,o.w,o.h),0,0);sg.globalCompositeOperation='destination-in';sg.imageSmoothingEnabled=false;sg.drawImage(maskCanvas,0,0,W,H);sg.globalCompositeOperation='source-over';ctx.drawImage(stage,o.x*4,o.y*4);
+  mg.putImageData(new ImageData(alpha,o.w,o.h),0,0);sg.globalCompositeOperation='destination-in';sg.imageSmoothingEnabled=false;sg.drawImage(maskCanvas,0,0,W,H);sg.globalCompositeOperation='source-over';ctx.drawImage(stage,o.x*4,o.y*4);playView.overlay(o,draw,maskCanvas);
  }
  function renderLocal(w,h){
   if(!localProfile||!localEnabled||!m._work_ram)return false;
@@ -64,5 +79,5 @@ const figureUI=(()=>{
  // If a paused frame had the native assigned sprite suppressed and the user
  // selects original-resolution mode, use a temporary unsuppressed preview.
  function originalSource(src,w,h,format){if(scale===4||!objects().some(x=>x.suppressed))return src;const k=frameCount;if(originalCache?.m===m&&originalCache.k===k)return originalCache.src;const ok=m._capture_layers();if(ok===7&&m._layer_width(0)===w&&m._layer_height(0)===h&&m._layer_format(0)===format){const p=m._layer_buffer(0)>>>1;originalCache={m,k,src:m.HEAPU16.slice(p,p+w*h)};return originalCache.src}return src}
- return {beforeStart,afterStart,openRom,hide,syncNative,render,originalSource}
+ return {beforeStart,afterStart,openRom,hide,syncNative,render,originalSource,cameraInfo}
 })();
