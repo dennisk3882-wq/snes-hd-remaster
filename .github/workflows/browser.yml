@@ -20,6 +20,7 @@ jobs:
           CORE=$(find snes9x/libretro -name '*libretro*.bc' -print -quit)
           test -n "$CORE"
           em++ browser/bridge.cpp "$CORE" -I"$(dirname "$HEADER")" -O2 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createSNES -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -o dist/snes.js
+      - run: cp browser/index.html dist/index.html
       - uses: actions/upload-artifact@v4
         with:
           name: browser-module
