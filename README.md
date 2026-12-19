@@ -86,3 +86,11 @@ Andere Posen und Verdeckungen können zwischen den Detailstufen wechseln.
 Die zusätzlichen Formen sind keine vollständigen Animationssätze.
 Die Erkennung der beiden Außenlandschaften bleibt auf Yoshi’s Island 1 und 2
 begrenzt. HD deaktivieren zeigt das unveränderte SNES-Bild.
+
+## Android 0.4 · Power-ups und Yoshi
+
+Die HD-Ansicht erkennt seitliche Posen von großem Mario, Cape- und Feuer-Mario
+an Mütze und Sprite-Tiefe. Die Handschuhposition folgt den sichtbaren Pixeln.
+Auf Yoshi gibt es eigene Kopfpositionen und eine neue Zeichnung für seine
+aufrechte Pose. Bei anderen Posen bleiben Teile der Originalgrafik sichtbar.
+Die Änderungen betreffen nur die Bildausgabe.

@@ -79,12 +79,95 @@ const artwork=(()=>{
 // Match the visible red cap and eye line in either facing direction.
 // Unrecognized poses (including power-ups and partial occlusion) keep the
 // enhanced original frame. Hands, feet and animation always follow the ROM.
+// Follow the displayed sprite, including the offset during a jump or tongue attack.
+function riderArt(g,p,w,h,mem,depth,stride,cx,cy,ram){
+  const mounted=ram[0x187a], power=ram[25], fire=power===3
+  const cap=fire?0xff4a494a:0xff000052, white=0xffffffff, black=0xff000000
+  const layer=(x,y)=>mem[depth+y*stride+x]
+  let head=false, mount=false
+  for(let y=Math.max(32,cy-41);y<=Math.min(h-15,cy+18);y++){
+    for(let x=Math.max(12,cx-30);x<Math.min(w-12,cx+30);x++){
+      const i=y*w+x
+      if(p[i]!==cap && (!mounted || (p[i+1]!==black && p[i-1]!==black)))continue
+      const z=layer(x,y)
+      if(z<36 || z>48 || (z&3))continue
+      for(const d of [1,-1]){
+        if((power || mounted) && !head && p[i]===cap && p[i+w]===0xff73dfff &&
+           p[i-2*d]===cap && (mounted || p[i+d]===cap) && (p[i+2*w-d]===0xff3aa6de || (mounted && p[i+2*w-d]===0xff73dfff && p[i+2*w]===white)) &&
+           p[i+4*w+3*d]===black && layer(x,y+8)===z){
+          g.save()
+          g.translate((x+.5)*4,y*4)
+          g.scale(d*4,4)
+          if(power===2 && !mounted){
+            // Preserve the animated cape silhouette and its existing creases.
+            const silk=g.createLinearGradient(-18,6,-6,25)
+            silk.addColorStop(0,'#fff6a3')
+            silk.addColorStop(.48,'#ffc22e')
+            silk.addColorStop(1,'#da5710')
+            for(let v=4;v<28 && y+v<h;v++)for(let u=-22;u<-3;u++){
+              const px=x+d*u
+              if(px<0 || px>=w || layer(px,y+v)!==z)continue
+              const c=p[i+v*w+u*d]
+              if(c!==0xff00ffff && c!==0xff6b71ff)continue
+              g.fillStyle=c===0xff00ffff?silk:'#ea6932'
+              g.fillRect(u-.5,v,1,1)
+            }
+          }
+          if(!mounted){
+            let count=0,sx=0,sy=0
+            for(let v=15;v<23 && y+v<h;v++)for(let u=-7;u<=7;u++){
+              if(p[i+v*w+u*d]===white && layer(x+u*d,y+v)===z){
+                count++;sx+=u;sy+=v
+              }
+            }
+            if(count>=6 && layer(x,y+20)===z){
+              blob(g,-1.7,17,5,4.6,fire?'#fff':'#ff6549',fire?'#aaa5bd':'#980923')
+              blob(g,-1,20.7,5,4,fire?'#ff633a':'#5acfff',fire?'#990620':'#142f87')
+              for(const u of [-3,1])blob(g,u,19,.78,.8,'#fffccc','#d68c0c')
+              blob(g,sx/count,sy/count,2.95,2.8,'#fff','#b1cae1')
+            }
+          }
+          g.scale(1,mounted?1.06:1.16)
+          drawHead(g,fire)
+          g.restore()
+          head=true
+        }
+        // Upright Yoshi. Sample the nose so different Yoshi colours stay distinct.
+        if(!mounted || mount || p[i-d]!==black || p[i+2*d]!==black ||
+           p[i+w+d]!==white || p[i+w+2*d]!==white || p[i+3*w]!==white ||
+           p[i+4*w+3*d]!==black || p[i+4*w+5*d]!==p[i] ||
+           p[i+7*w+5*d]!==p[i] || layer(x+5*d,y+7)!==z)continue
+        const c=p[i], shade=k=>'rgb('+[0,8,16].map(b=>Math.round(((c>>>b)&255)*k)).join(',')+')'
+        g.save()
+        g.translate((x+.5)*4,y*4)
+        g.scale(d*4,4)
+        blob(g,2,7,4.5,5.6,shade(1),shade(.55))
+        for(const u of [.1,2.1]){
+          blob(g,u,3.8,1.58,3.55,'#fff','#cce3ef')
+          blob(g,u+.45,4,.65,1.64,'#524441','#15152a')
+          blob(g,u+.62,3.25,.25,.42,'#fff','#fff')
+        }
+        blob(g,3.5,10,4.3,3,'#fff','#dfd8bd')
+        blob(g,5.85,8.35,5.05,4.7,shade(1.35),shade(.66))
+        for(const u of [6.8,8.6])blob(g,u,7,.28,.54,'#66412a','#311917')
+        g.restore()
+        mount=true
+      }
+    }
+  }
+  return head
+}
+
 function portrait(ctx,p,w,h,core,depth,stride){
   const mem=core.HEAPU8, base=core._workRam()
   const ram=mem.subarray(base,base+0x20000)
-  if(!depth || ram[0x100]!==20 || ram[0x19] || ram[0xdb3])return
+  if(!depth || ram[0x100]!==20 || ram[0xdb3])return
   const screen=(pos,cam)=>((ram[pos]+256*ram[pos+1]-ram[cam]-256*ram[cam+1])<<16)>>16
   const cx=screen(0x94,0x1a)+8, cy=screen(0x96,0x1c)+12
+  if(ram[25] || ram[0x187a]){
+    const hit=riderArt(ctx,p,w,h,mem,depth,stride,cx,cy,ram)
+    if(hit || ram[25])return hit
+  }
   for(let y=Math.max(0,cy-20);y<=Math.min(h-13,cy+20);y++){
     for(let x=Math.max(8,cx-16);x<=Math.min(w-9,cx+16);x++){
       const i=y*w+x
@@ -119,7 +202,7 @@ function portrait(ctx,p,w,h,core,depth,stride){
   }
 }
 
-function drawHead(g){
+function drawHead(g,fire=false){
   const ink='#411c23'
   const grad=(top,bottom,y1,y2)=>{
     const f=g.createLinearGradient(0,y1,0,y2)
@@ -152,7 +235,7 @@ function drawHead(g){
     oval(x,y,a,b,'#36181b')
   oval(4.2,8.05,2.68,1.84,grad('#ffe7bd','#ed7946',6.6,9.8),true)
   oval(4.7,7.24,.88,.36,'#ffefd0')
-  const red=grad('#ff7055','#bc0021',0,4)
+  const red=fire?grad('#ffffff','#b9c9de',0,4):grad('#ff7055','#bc0021',0,4)
   oval(-1.9,3.0,5.58,2.93,red,true)
   oval(-.1,2.2,3.76,2.56,red,true)
   oval(1,2,1.84,1.73,'#fff9de')
@@ -160,7 +243,7 @@ function drawHead(g){
   g.lineWidth=.48
   g.stroke(new Path2D('M0 2.85 L.3 1.18 L1 2.18 L1.7 1.18 L2 2.85'))
   oval(1.6,4.44,5.25,.84,red,true)
-  oval(-3.6,1.46,1.36,.27,'#ff9985')
+  oval(-3.6,1.46,1.36,.27,fire?'white':'#ff9985')
 }
 
 function coinFaces(ctx,p,w,h,core){
