@@ -22,8 +22,8 @@ jobs:
           cp "$CORE" /tmp/libsnes9x.a
           COMMON=snes9x/libretro/libretro-common
           mkdir -p /tmp/retro-common
-          for src in $(find "$COMMON" -name "*.c" | grep -E "/(streams|vfs|file|compat|encodings|string|time|lists)/"); do
-            emcc -O2 -I"$COMMON/include" -c "$src" -o "/tmp/retro-common/$(basename "$src").o"
+          for src in compat/compat_posix_string.c compat/compat_strcasestr.c compat/compat_snprintf.c compat/compat_strl.c compat/fopen_utf8.c encodings/encoding_utf.c encodings/encoding_crc32.c encodings/encoding_deflate.c features/features_cpu.c file/file_path.c file/file_path_io.c streams/file_stream.c streams/file_stream_transforms.c string/rstrtod.c string/stdstring.c time/rtime.c vfs/vfs_implementation.c vfs/vfs_hybrid.c file/retro_dirent.c; do
+            emcc -O2 -I"$COMMON/include" -I"$(dirname "$HEADER")" -c "$COMMON/$src" -o "/tmp/retro-common/$(basename "$src").o"
           done
           emar rcs /tmp/libretro-common.a /tmp/retro-common/*.o
           em++ browser/bridge.cpp /tmp/libsnes9x.a /tmp/libretro-common.a -I"$(dirname "$HEADER")" -O2 --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createSNES -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -o dist/snes.js
